@@ -182,3 +182,12 @@
  .game-option{flex:0 0 224px;scroll-snap-align:start;min-height:72px}
 }
 @media(prefers-reduced-motion:reduce){.operator-card,.game-option{animation:none;transition:none}}
+
+/* Official LONATO results and historical-analysis labels */
+.official-result-item{align-items:flex-start;flex-wrap:wrap}
+.official-result-item>div:first-child{min-width:180px}
+.bonus-result{display:flex;align-items:center;gap:9px;width:100%;margin-top:2px}
+.bonus-result>small{font-size:8px;letter-spacing:1px;color:#f2d16a;font-weight:800}
+.bonus-result .history-balls span{background:radial-gradient(circle at 30% 24%,#fff7d1,#e0bd53 68%,#8c651d);border:1px solid #f4d77d}
+.source-link{font-size:9px;color:#edcf70;text-decoration:none;margin-left:auto}
+.source-link:hover{text-decoration:underline}
