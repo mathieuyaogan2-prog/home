@@ -31,12 +31,13 @@ function authPage(mode){
  $('#app').innerHTML='<main class="auth-screen"><button class="back" data-back>← Retour à l’accueil</button><section class="auth-card">'+brand()+'<div class="eyebrow">'+(signup?'REJOIGNEZ-NOUS':'BON RETOUR')+'</div><h1>'+(signup?'Créer votre compte':'Se connecter')+'</h1><p>'+(signup?'Inscrivez-vous avec votre numéro de téléphone.':'Connectez-vous avec votre numéro et votre mot de passe.')+'</p><form id="auth-form" data-mode="'+mode+'">'+(signup?'<label>Nom complet<input name="display_name" required autocomplete="name" placeholder="Votre nom"></label>':'')+'<label>Numéro de téléphone<input name="phone" type="tel" required autocomplete="tel" placeholder="+228 90 00 00 00"></label><label>Mot de passe<input name="password" type="password" minlength="8" required autocomplete="'+(signup?'new-password':'current-password')+'" placeholder="8 caractères minimum"></label>'+(signup?'<label>Confirmer le mot de passe<input name="password_confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="Répétez le mot de passe"></label>':'')+'<button class="btn gold large full" type="submit">'+(signup?'Créer mon compte':'Me connecter')+' <span>→</span></button><div id="auth-message" class="message"></div></form><div class="switch">'+(signup?'Déjà inscrit ?':'Pas encore de compte ?')+' <button data-auth="'+(signup?'login':'signup')+'">'+(signup?'Se connecter':'Créer un compte')+'</button></div><small class="auth-hint">Inscription par téléphone. Aucun e-mail requis.</small></section><p class="auth-foot">Les tirages sont aléatoires · Aucun gain garanti</p></main>'
 }
 async function loadData(){
- const [g,h,p]=await Promise.all([
+ const [g,h,p,r]=await Promise.all([
   db.from('lottery_games').select('*').eq('is_active',true).order('name'),
   db.from('generated_combinations').select('id,target_date,requested_count,generation_mode,numbers,created_at,lottery_games(name)').order('created_at',{ascending:false}).limit(50),
-  db.from('profiles').select('*').eq('id',state.user.id).maybeSingle()
+  db.from('profiles').select('*').eq('id',state.user.id).maybeSingle(),
+  db.from('official_draw_results').select('id,draw_date,numbers,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').order('draw_date',{ascending:false}).limit(40)
  ])
- state.games=g.data||[];state.history=h.data||[];state.profile=p.data||null
+ state.games=g.data||[];state.history=h.data||[];state.profile=p.data||null;state.results=r.data||[]
  if(!state.gameId&&state.games.length)state.gameId=state.games.find(g=>g.slug==='loto-national')?.id||state.games[0].id
  await loadSchedules()
 }
@@ -67,7 +68,8 @@ function historyContent(){
  return heading('VOTRE ACTIVITÉ','Votre <em>historique.</em>','Retrouvez les combinaisons enregistrées dans votre compte.')+`<section class="panel list-panel"><div class="list-head"><h2>Combinaisons sauvegardées</h2><span>${state.history.length} entrée(s)</span><button class="btn outline" type="button" data-clear-history>Effacer</button></div>${state.history.length?state.history.map(h=>`<article class="history-item"><div><b>${safe(h.lottery_games?.name||'Jeu')}</b><small>${safe(h.target_date)} · ${h.generation_mode==='analysis'?'Analyse historique':'Aléatoire'}</small></div><div class="history-balls">${(h.numbers||[]).map(n=>`<span>${ball(n)}</span>`).join('')}</div></article>`).join(''):'<div class="empty-list">Aucune combinaison enregistrée pour le moment.</div>'}</section>`
 }
 function resultsContent(){
- return heading('DONNÉES OFFICIELLES','Les <em>résultats.</em>','Seuls les résultats contrôlés et vérifiés seront affichés ici.')+`<section class="panel list-panel"><div class="list-head"><h2>Résultats vérifiés</h2><span>Source contrôlée</span></div><div class="empty-list">Aucun résultat officiel vérifié n'est encore enregistré. Nous n'afficherons pas de données inventées.</div></section>`
+ const rows=state.results||[];
+ return heading('DONNÉES OFFICIELLES','Les <em>résultats.</em>','Seuls les résultats vérifiés par l’équipe sont publiés.')+`<section class="panel list-panel"><div class="list-head"><h2>Résultats officiels vérifiés</h2><span>${rows.length} résultat(s)</span></div>${rows.length?rows.map(r=>`<article class="history-item"><div><b>${safe(r.lottery_games?.name||'Loto')} · ${safe(r.draw_schedules?.draw_label||'Tirage')}</b><small>${safe(r.draw_date)} · Vérifié</small></div><div class="history-balls">${(r.numbers||[]).map(n=>`<span>${ball(n)}</span>`).join('')}</div></article>`).join(''):'<div class="empty-list">Aucun résultat officiel vérifié n’est encore enregistré. Les propositions des utilisateurs seront contrôlées avant publication.</div>'}</section>`
 }
 function profileContent(){
  const p=state.profile||{}
