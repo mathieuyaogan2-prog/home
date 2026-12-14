@@ -87,3 +87,54 @@
 @media(max-width:760px){.hero-machine-frame{min-height:350px}.hero-machine-art{height:350px}}
 
 .bottom-nav{overflow-x:auto;justify-content:flex-start;gap:4px;scrollbar-width:none}.bottom-nav button{flex:1 0 auto;min-width:62px}.list-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.subscription-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}.subscription-card{padding:26px;display:flex;flex-direction:column;gap:12px}.subscription-price{font:800 34px Manrope;color:#f0d47a}.subscription-price small{font:700 13px 'DM Sans';color:#b8c8b9}@media(max-width:760px){.topbar,.private-top{height:auto;min-height:66px;padding:12px 16px;gap:10px;flex-wrap:wrap}.topbar nav{display:none}.top-actions{margin-left:auto}.hero{padding:42px 18px;grid-template-columns:1fr;gap:24px}.dashboard{padding:22px 14px 110px}.dash-heading h1{font-size:clamp(27px,7vw,38px)}.secure{display:none}.panel{padding:18px 14px}.vertical-controls{grid-template-columns:1fr!important}.controls label{width:100%}.bottom-nav{position:fixed;z-index:50;bottom:0;left:0;right:0;width:100%;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#071b14f5;backdrop-filter:blur(16px);border-top:1px solid #d8b85f55}.bottom-nav button{font-size:10px;min-width:56px;padding:5px 6px}.private-foot{padding-bottom:88px}.subscription-grid{grid-template-columns:1fr}.history-item{gap:10px;flex-wrap:wrap}}
+
+
+/* Mobile polish — navigation 5 rubriques, cartes et formulaires */
+.subscription-card{min-width:0;position:relative;overflow:hidden}
+.subscription-card h2{font:800 23px Manrope;margin:3px 0;color:#fff5d0}
+.subscription-card p{font-size:12px;line-height:1.6;color:#bdcbbf;min-height:38px}
+.subscription-card .btn.selected{background:linear-gradient(115deg,#d9efbd,#a5ce85);color:#163322;box-shadow:0 0 0 2px #c4e5a555}
+.bottom-nav button:focus-visible,.btn:focus-visible{outline:2px solid #ffe47a;outline-offset:2px}
+@media(max-width:760px){
+  html,body,#app{width:100%;max-width:100%;overflow-x:hidden}
+  .private{width:100%;padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+  .private-top{min-height:64px;height:auto;flex-wrap:nowrap;padding:9px 12px;gap:8px}
+  .private-top .brand{gap:7px;font-size:clamp(9px,2.9vw,11px);letter-spacing:.55px;min-width:0}
+  .private-top .brand-mark{width:31px;height:31px;flex:0 0 31px;border-radius:9px}
+  .private-top .account{gap:6px;flex:0 0 auto}
+  .private-top .account-name{display:none}
+  .private-top .icon-btn{padding:7px 9px}
+  .dashboard{width:100%;max-width:100%;padding:22px 12px calc(105px + env(safe-area-inset-bottom))}
+  .dash-heading{gap:10px;margin-bottom:17px}
+  .dash-heading h1{font-size:clamp(25px,7vw,34px);letter-spacing:-1px;overflow-wrap:anywhere}
+  .dash-heading p{font-size:11px;line-height:1.55}
+  .panel{min-width:0;padding:16px 13px;border-radius:14px}
+  .panel-head h2,.list-head h2{font-size:16px}
+  .real-machine{width:100%;height:clamp(285px,92vw,370px);padding:2px 4px 48px}
+  .machine-art{width:100%;height:100%;max-height:330px;object-fit:contain}
+  .vertical-controls{width:100%;gap:12px}
+  .vertical-controls label{min-width:0;padding:12px}
+  .vertical-controls input,.vertical-controls select{width:100%;max-width:100%;font-size:16px}
+  .launch{width:100%;min-height:52px}
+  .result-zone{min-height:145px;padding:14px 9px;gap:8px}
+  .result-ball{width:clamp(43px,13vw,55px);height:clamp(43px,13vw,55px);font-size:16px}
+  .list-head{flex-wrap:wrap;align-items:center;gap:8px}
+  .list-head h2{flex:1 1 100%;margin-bottom:2px}
+  .history-item{align-items:flex-start;flex-direction:column;gap:9px}
+  .history-balls{max-width:100%}
+  .subscription-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .subscription-card{padding:19px 16px;gap:9px}
+  .subscription-card p{min-height:0}
+  .subscription-price{font-size:32px}
+  .subscription-card .btn{font-size:11px;white-space:normal}
+  .profile input{font-size:16px}
+  .bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;justify-content:stretch;gap:0;overflow:hidden;height:calc(68px + env(safe-area-inset-bottom));padding:6px 5px calc(6px + env(safe-area-inset-bottom));}
+  .bottom-nav button{display:flex;flex:initial;width:100%;min-width:0;padding:4px 1px;gap:3px;font-size:clamp(7.5px,2.45vw,9px);line-height:1.1;white-space:nowrap;overflow:hidden;}
+  .bottom-nav button span{font-size:18px;line-height:1.1}
+  .private-foot{padding-bottom:calc(88px + env(safe-area-inset-bottom));text-align:center}
+}
+@media(max-width:360px){
+  .private-top .brand{font-size:8.5px;letter-spacing:.2px}
+  .bottom-nav button{font-size:7.5px}
+  .bottom-nav button span{font-size:17px}
+}
