@@ -191,3 +191,39 @@
 .bonus-result .history-balls span{background:radial-gradient(circle at 30% 24%,#fff7d1,#e0bd53 68%,#8c651d);border:1px solid #f4d77d}
 .source-link{font-size:9px;color:#edcf70;text-decoration:none;margin-left:auto}
 .source-link:hover{text-decoration:underline}
+
+
+/* Daily results board — clear draw-by-draw status and mobile layout */
+.today-results{margin:0 0 18px}
+.today-results-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0 0 14px;padding:0 2px}
+.today-results-heading h2{font:800 23px Manrope;color:#fff2c5;margin:6px 0 0}
+.today-results-heading>a,.today-result-meta a{font-size:9px;color:#f1d16a;text-decoration:none;white-space:nowrap}
+.today-draw-list{display:grid;grid-template-columns:1fr;gap:12px}
+.today-draw-card{padding:18px 19px;border:1px solid #dfbf5c55;border-radius:15px;background:linear-gradient(145deg,#123a29,#09251a);box-shadow:0 12px 28px #0002}
+.today-draw-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.today-draw-top>div{display:flex;align-items:center;gap:13px}
+.draw-time{display:grid;place-items:center;min-width:57px;padding:8px 7px;border:1px solid #e6c65d77;border-radius:9px;background:#f1cf4c12;color:#f4d66f;font:800 13px Manrope}
+.today-draw-card h3{margin:0;color:#fff2ca;font:800 17px Manrope}
+.draw-status{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border-radius:20px;font-size:8px;font-weight:800;white-space:nowrap}
+.draw-status i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.draw-status.published{color:#a6e2ae;background:#8bd39b18}
+.draw-status.waiting{color:#f0d27a;background:#f0d27a14}
+.draw-status.scheduled{color:#a8bcae;background:#a8bcae12}
+.today-result-balls{display:flex;flex-wrap:wrap;gap:9px;margin:17px 0 10px}
+.today-result-balls span{width:43px;height:43px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff,#f4e8bd 58%,#c9a74b);border:1px solid #f4d879;color:#173323;font:900 13px Manrope;box-shadow:0 5px 13px #0004}
+.today-bonus{display:flex;align-items:center;gap:10px;margin:8px 0}
+.today-bonus>small{font-size:8px;color:#f2d16a;font-weight:800;letter-spacing:1px}
+.today-result-meta{display:flex;justify-content:space-between;gap:10px;align-items:center;padding-top:10px;border-top:1px solid #e3c55a22;color:#a9bcad;font-size:9px}
+.draw-placeholder{margin:15px 0 0;padding:12px 13px;border-radius:9px;background:#061e16a8;color:#aabcae;font-size:10px;line-height:1.6}
+.results-refresh-note{margin:12px 3px 20px;color:#8fa597;font-size:9px;line-height:1.6}
+.archive-results .history-item{align-items:center}
+@media(max-width:600px){
+ .today-results-heading{align-items:flex-start;flex-direction:column;gap:7px}
+ .today-draw-card{padding:15px 13px}
+ .today-draw-top{align-items:flex-start;flex-direction:column;gap:10px}
+ .today-draw-top>div{width:100%}
+ .draw-status{align-self:flex-start}
+ .today-result-balls{gap:7px}
+ .today-result-balls span{width:clamp(36px,11vw,43px);height:clamp(36px,11vw,43px);font-size:12px}
+ .today-result-meta{align-items:flex-start;flex-direction:column}
+}
