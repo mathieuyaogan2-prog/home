@@ -114,7 +114,7 @@ document.addEventListener('submit',async e=>{
   const res=signup?await db.auth.signUp({phone,password,options:{data:{display_name:String(form.get('display_name')||'').trim()}}}):await db.auth.signInWithPassword({phone,password});
   if(res.error){msg.textContent=res.error.message;return}
   if(signup&&!res.data.session){msg.textContent='Le compte est créé, mais Supabase demande encore une confirmation du téléphone. Il faut désactiver « Confirm phone » dans les paramètres Auth pour obtenir la connexion immédiate demandée.';return}
-  if(res.data.user){state.user=res.data.user;await loadData();privatePage()}
+  if(res.data.user){state.user=res.data.user;if(signup&&res.data.session){await db.from('profiles').upsert({id:res.data.user.id,display_name:String(form.get('display_name')||'').trim()})}await loadData();privatePage()}
   return
  }
  if(e.target.id==='profile-form'){
