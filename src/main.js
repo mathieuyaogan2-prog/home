@@ -21,7 +21,11 @@ function publicPage(){
    <section class="hero wrap"><div class="hero-copy"><div class="eyebrow"><i></i> OUTIL D'ANALYSE & DE COMBINAISONS</div><h1>Les chiffres méritent<br><em>une analyse.</em></h1><p>Explorez les historiques de tirages, consultez les statistiques vérifiées et composez vos sélections dans une interface claire et professionnelle.</p><div class="hero-actions"><button class="btn gold large" data-auth="signup">Commencer maintenant <span>→</span></button><button class="btn outline large" data-auth="login">J'ai déjà un compte</button></div><div class="micro-note">✦ Des données lisibles. Des choix éclairés. Aucune promesse de gain.</div></div>
    <div class="hero-art"><div class="halo"></div><div class="hero-machine-frame"><img class="hero-machine-art" src="/lottery-machine.svg" alt="Machine de loto professionnelle avec globe transparent et boules numérotées de 1 à 90"></div><div class="float-chip chip-a">✦ Machine interactive</div><div class="float-chip chip-b"><b>90</b><small>numéros intégrés</small></div></div></section>
    <section class="features wrap" id="fonctionnalites"><div><span>◷</span><b>Historique</b><small>Retrouvez vos sélections</small></div><div><span>⌁</span><b>Analyse</b><small>Fréquences et statistiques</small></div><div><span>◎</span><b>Résultats</b><small>Résultats vérifiés</small></div></section>
-   <section class="games wrap" id="jeux"><div class="eyebrow">UN ESPACE, PLUSIEURS UNIVERS</div><h2>Choisissez votre <em>jeu.</em></h2><p>Les formats sont activés uniquement après vérification des règles officielles.</p><div class="game-grid"><article><small>01</small><h3>Loto national</h3><p>Togo · Calendrier à confirmer</p><b>Règles en vérification</b></article><article><small>02</small><h3>Loto international</h3><p>Formats selon le pays et l'organisateur</p><b>Règles en vérification</b></article><article><small>03</small><h3>Loto 5/90</h3><p>Format à confirmer</p><b>Règles en vérification</b></article></div></section>
+   <section class="games wrap" id="jeux"><div class="eyebrow">NOS LOTERIES</div><h2>Choisissez votre <em>univers.</em></h2><p>Consultez les sources officielles et découvrez les jeux en préparation.</p><div class="operator-grid">
+    <a class="operator-card operator-featured" href="https://lonato.tg/" target="_blank" rel="noopener noreferrer"><span class="operator-logo-wrap"><img src="/lonato-logo.svg" alt="Logo LONATO"></span><span class="operator-copy"><small>TOGO · LOTERIE NATIONALE</small><b>LONATO</b><span>Accéder au site officiel et consulter les tirages publiés par l’organisateur.</span><strong>Visiter lonato.tg ↗</strong></span></a>
+    <article class="operator-card operator-pending"><span class="operator-symbol">5/90</span><span class="operator-copy"><small>FORMAT DE TIRAGE</small><b>Loto 5/90</b><span>Règles et source des résultats à confirmer avant activation.</span><strong>En préparation</strong></span></article>
+    <article class="operator-card operator-pending"><span class="operator-symbol">INT</span><span class="operator-copy"><small>AUTRES PAYS</small><b>Loto international</b><span>Les organisateurs, les règles et les sources seront vérifiés par pays.</span><strong>En préparation</strong></span></article>
+   </div><p class="operator-disclaimer">HOMME TALENTUEUX est une plateforme indépendante et n’est pas le site officiel de la LONATO. Le logo sert uniquement à identifier la loterie mentionnée.</p></section>
    <section class="warning wrap" id="prudence"><span>!</span><div><b>Les statistiques ne prédisent pas les tirages.</b><p>Les tirages sont aléatoires. Les fréquences passées ne garantissent aucun résultat futur. HOMME TALENTUEUX est un outil d'analyse et de préparation, pas une promesse de gain.</p></div></section>
   </main><footer class="public-footer wrap">${brand()}<span>© 2026 HOMME TALENTUEUX · Utilisez cet outil avec responsabilité.</span></footer>
  </div>`
@@ -50,10 +54,20 @@ async function loadSchedules(){
 function privatePage(){
  const game=state.games.find(g=>g.id===state.gameId)
  const page=state.page
- const body=page==='home'?homeContent(game):page==='history'?historyContent():page==='results'?resultsContent():page==='subscriptions'?subscriptionContent():profileContent()
+ const body=page==='home'?gameSelector()+homeContent(game):page==='history'?historyContent():page==='results'?resultsContent():page==='subscriptions'?subscriptionContent():profileContent()
  $('#app').innerHTML=`<div class="private"><header class="private-top">${brand()}<div class="account"><span class="avatar">${initials(state.profile?.display_name||state.user.phone||"U")}</span><span class="account-name"><b>${safe(state.profile?.display_name||"Mon espace")}</b><small>${safe(state.user.phone||"Compte personnel")}</small></span><button class="icon-btn" data-logout title="Déconnexion">↪</button></div></header><main class="dashboard">${body}</main><nav class="bottom-nav"><button class="${page==='home'?'active':''}" data-page="home"><span>⌂</span>Accueil</button><button class="${page==='history'?'active':''}" data-page="history"><span>◷</span>Historique</button><button class="${page==='results'?'active':''}" data-page="results"><span>◎</span>Résultats</button><button class="${page==='subscriptions'?'active':''}" data-page="subscriptions"><span>◇</span>Abonnement</button><button class="${page==='profile'?'active':''}" data-page="profile"><span>♙</span>Profil</button></nav><footer class="private-foot">HOMME TALENTUEUX <span>Les tirages sont aléatoires · Aucun gain garanti</span></footer></div>`
 }
 function heading(kicker,title,sub){return `<section class="dash-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p>${sub}</p></div><span class="secure">● ESPACE SÉCURISÉ</span></section>`}
+function gameSelector(){
+ const options=state.games.map(g=>{
+  const ready=Boolean(g.rules_confirmed)&&Number.isInteger(g.min_number)&&Number.isInteger(g.max_number)
+  const active=g.id===state.gameId
+  const lonato=g.slug==='loto-national'
+  const mark=lonato?'<img src="/lonato-logo.svg" alt="LONATO">':'<span class="game-option-symbol">'+(g.slug==='loto-5-90'?'5/90':'INT')+'</span>'
+  return '<button type="button" class="game-option '+(active?'active ':'')+(ready?'':'pending')+'" data-select-game="'+safe(g.id)+'" '+(ready?'':'disabled aria-disabled="true"')+'>'+mark+'<span class="game-option-copy"><b>'+safe(lonato?'TOGO · LONATO':g.name)+'</b><small>'+(ready?'Jeu disponible':'Règles en vérification')+'</small></span><span class="game-option-state">'+(active?'Sélectionné':ready?'Choisir':'Bientôt')+'</span></button>'
+ }).join('')
+ return '<section class="game-picker"><div class="game-picker-heading"><span class="eyebrow">JEUX DISPONIBLES</span><small>Choisissez votre loterie</small></div><div class="game-picker-options">'+(options||'<p>Aucun jeu n’est encore configuré.</p>')+'</div></section>'
+}
 function homeContent(game){
  const day=dayNumber(state.date)
  const weekdays=[['1','Lundi'],['2','Mardi'],['3','Mercredi'],['4','Jeudi'],['5','Vendredi'],['6','Samedi'],['7','Dimanche']]
@@ -99,6 +113,8 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('[data-back]'))publicPage()
  const page=e.target.closest('[data-page]')?.dataset.page
  if(page){state.page=page;privatePage()}
+ const selectGame=e.target.closest('[data-select-game]');
+ if(selectGame){const selected=state.games.find(g=>g.id===selectGame.dataset.selectGame);if(selected&&selected.rules_confirmed&&Number.isInteger(selected.min_number)&&Number.isInteger(selected.max_number)){state.gameId=selected.id;state.numbers=[];await loadSchedules();privatePage()}}
  if(e.target.closest('[data-logout]')){const button=e.target.closest('[data-logout]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}const {error}=await db.auth.signOut({scope:'local'});if(error){if(button){button.disabled=false;button.removeAttribute('aria-busy')}alert('La déconnexion a échoué : '+error.message);return}state.user=null;state.numbers=[];state.page='home';state.history=[];state.profile=null;publicPage()}
  if(e.target.closest('[data-clear-history]')){if(confirm('Effacer tout votre historique ?')){const {error}=await db.from('generated_combinations').delete().eq('user_id',state.user.id);if(error){alert(error.message);return}await loadData();privatePage()}}
  const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;privatePage()}
