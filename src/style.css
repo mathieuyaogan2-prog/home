@@ -43,3 +43,9 @@
 .output-hint{font-size:7px;letter-spacing:1.4px;color:#b7c6b6}
 .ejected-ball{width:31px;height:31px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 30% 24%,#fff 0 7%,#fff6d8 23%,#e3c45d 66%,#8e6a22 100%);border:1px solid #f8e5a0;color:#163a26;font-size:9px;font-weight:900;box-shadow:0 3px 7px #0008;animation:ballEject .8s cubic-bezier(.18,.78,.25,1.15) both;animation-delay:calc(var(--i)*.13s)}
 @keyframes ballEject{0%{opacity:0;transform:translateY(-48px) scale(.35) rotate(-90deg)}65%{opacity:1;transform:translateY(5px) scale(1.12) rotate(12deg)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
+
+/* Final layout tuning: keep the animated ejection tray below the machine. */
+.real-machine{height:350px}
+.machine-output{bottom:24px;z-index:2;max-width:94%;flex-wrap:wrap;max-height:72px;overflow:auto}
+.machine-caption{bottom:4px;z-index:1}
+@media(max-width:760px){.real-machine{height:350px}.machine-cabinet{transform:scale(.88) translateY(-10px)}.machine-output{bottom:25px;gap:5px;min-width:145px}.ejected-ball{width:27px;height:27px}}
