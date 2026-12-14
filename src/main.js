@@ -179,6 +179,12 @@ async function init(){
  db.auth.onAuthStateChange(async(_event,session)=>{
   if(session?.user){state.user=session.user;await loadData();privatePage()}else{state.user=null;publicPage()}
  })
+ // Refresh verified result rows while the results screen is open.
+ window.setInterval(async()=>{
+  if(!state.user||state.page!=='results')return
+  const {data,error}=await db.from('official_draw_results').select('id,draw_date,draw_number,draw_schedule_id,numbers,bonus_numbers,source_url,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').order('draw_date',{ascending:false}).limit(40)
+  if(!error){state.results=data||[];privatePage()}
+ },60000)
 }
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('PWA:',err)))}
 init()
