@@ -12,7 +12,7 @@ const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ball = n => String(n).padStart(2,'0')
 const initials = s => (s||'U').slice(0,1).toUpperCase()
 
-function brand(){return '<a class="brand" href="#" data-go="home"><span class="brand-mark">HT</span><span>HOMME <b>TALENTUEUX</b></span></a>'}
+function brand(){return '<a class="brand" href="#" data-go="home"><span class="brand-mark"><span>HT</span></span><span>HOMME <b>TALENTUEUX</b></span></a>'}
 function publicPage(){
  $('#app').innerHTML=`
  <div class="public">
@@ -28,7 +28,7 @@ function publicPage(){
 }
 function authPage(mode){
  const signup=mode==='signup'
- $('#app').innerHTML=`<main class="auth-screen"><button class="back" data-back>← Retour à l'accueil</button><section class="auth-card">${brand()}<div class="eyebrow">${signup?'REJOIGNEZ-NOUS':'BON RETOUR'}</div><h1>${signup?'Créer votre compte':'Se connecter'}</h1><p>${signup?'Accédez à votre espace personnel.':'Retrouvez votre espace personnel.'}</p><form id="auth-form"><label>Adresse e-mail<input name="email" type="email" required autocomplete="email" placeholder="vous@exemple.com"></label><label>Mot de passe<input name="password" type="password" minlength="8" required autocomplete="${signup?'new-password':'current-password'}" placeholder="8 caractères minimum"></label><button class="btn gold large full" type="submit">${signup?'Créer mon compte':'Me connecter'} <span>→</span></button><div id="auth-message" class="message"></div></form><div class="switch">${signup?'Déjà inscrit ?':'Pas encore de compte ?'} <button data-auth="${signup?'login':'signup'}">${signup?'Se connecter':'Créer un compte'}</button></div></section><p class="auth-foot">Les tirages sont aléatoires · Aucun gain garanti</p></main>`
+ $('#app').innerHTML='<main class="auth-screen"><button class="back" data-back>← Retour à l’accueil</button><section class="auth-card">'+brand()+'<div class="eyebrow">'+(signup?'REJOIGNEZ-NOUS':'BON RETOUR')+'</div><h1>'+(signup?'Créer votre compte':'Se connecter')+'</h1><p>'+(signup?'Inscrivez-vous avec votre numéro de téléphone.':'Connectez-vous avec votre numéro et votre mot de passe.')+'</p><form id="auth-form" data-mode="'+mode+'">'+(signup?'<label>Nom complet<input name="display_name" required autocomplete="name" placeholder="Votre nom"></label>':'')+'<label>Numéro de téléphone<input name="phone" type="tel" required autocomplete="tel" placeholder="+228 90 00 00 00"></label><label>Mot de passe<input name="password" type="password" minlength="8" required autocomplete="'+(signup?'new-password':'current-password')+'" placeholder="8 caractères minimum"></label>'+(signup?'<label>Confirmer le mot de passe<input name="password_confirm" type="password" minlength="8" required autocomplete="new-password" placeholder="Répétez le mot de passe"></label>':'')+'<button class="btn gold large full" type="submit">'+(signup?'Créer mon compte':'Me connecter')+' <span>→</span></button><div id="auth-message" class="message"></div></form><div class="switch">'+(signup?'Déjà inscrit ?':'Pas encore de compte ?')+' <button data-auth="'+(signup?'login':'signup')+'">'+(signup?'Se connecter':'Créer un compte')+'</button></div><small class="auth-hint">Inscription par téléphone. Aucun e-mail requis.</small></section><p class="auth-foot">Les tirages sont aléatoires · Aucun gain garanti</p></main>'
 }
 async function loadData(){
  const [g,h,p]=await Promise.all([
@@ -37,7 +37,7 @@ async function loadData(){
   db.from('profiles').select('*').eq('id',state.user.id).maybeSingle()
  ])
  state.games=g.data||[];state.history=h.data||[];state.profile=p.data||null
- if(!state.gameId&&state.games.length)state.gameId=state.games[0].id
+ if(!state.gameId&&state.games.length)state.gameId=state.games.find(g=>g.slug==='loto-national')?.id||state.games[0].id
  await loadSchedules()
 }
 async function loadSchedules(){
@@ -54,13 +54,15 @@ function privatePage(){
 }
 function heading(kicker,title,sub){return `<section class="dash-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p>${sub}</p></div><span class="secure">● ESPACE SÉCURISÉ</span></section>`}
 function homeContent(game){
- return heading('ESPACE PERSONNEL','Votre espace <em>d’analyse.</em>','Configurez votre sélection, puis consultez les combinaisons disponibles.')+`
- <section class="panel generator"><div class="panel-head"><div><div class="eyebrow">GÉNÉRATEUR DE COMBINAISONS</div><h2>Préparez votre tirage</h2></div><span class="spark">✧</span></div>
- <div class="machine-stage"><div class="machine-ring"></div><div class="machine-center">HT</div><span class="stage-ball sb1">08</span><span class="stage-ball sb2">24</span><span class="stage-ball sb3">51</span><small>MACHINE D'ANALYSE</small></div>
- <div class="controls"><label>01 · NOMBRE DE BOULES<input id="count" type="number" min="1" max="90" value="5"><small>Entrez le nombre souhaité.</small></label><label>02 · DATE DU TIRAGE<input id="date" type="date" value="${state.date}"><small id="date-label">${safe(dateLabel(state.date))}</small></label><label>03 · SÉLECTION DU TIRAGE<select id="schedule" ${state.schedules.length?'':'disabled'}><option value="">${state.schedules.length?'Choisir un tirage':'Aucun horaire vérifié pour cette date'}</option>${state.schedules.map(s=>`<option value="${s.id}">${safe(s.draw_label)} ${s.draw_time?'· '+s.draw_time.slice(0,5):''}</option>`).join('')}</select><small>La liste suit la date sélectionnée.</small></label><label>JEU SÉLECTIONNÉ<select id="game">${state.games.map(g=>`<option value="${g.id}" ${g.id===state.gameId?'selected':''}>${safe(g.name)}</option>`).join('')}</select><small>Formats soumis à validation.</small></label></div>
- <div class="mode"><b>MODE DE TRAVAIL</b><label><input type="radio" name="mode" value="analysis" checked> Analyse historique</label><label><input type="radio" name="mode" value="random"> Aléatoire</label></div>
- <button class="launch" id="launch" ${!game||!game.rules_confirmed?'disabled':''}>✦ &nbsp; LANCER <span>→</span></button><p class="launch-note">${game&&!game.rules_confirmed?'Ce jeu attend la confirmation de ses règles officielles.':'Sélectionnez une date et un tirage disponible.'}</p></section>
- <section class="panel result-panel"><div class="panel-head"><div><div class="eyebrow">VOTRE SÉLECTION</div><h2>Résultat de la combinaison</h2></div><span class="result-count">${state.numbers.length} boule(s)</span></div><div class="result-zone">${state.numbers.length?state.numbers.map(n=>`<span class="result-ball">${ball(n)}</span>`).join(''):'<div class="empty"><span>◎</span><b>Vos boules apparaîtront ici</b><small>Configurez les paramètres ci-dessus. Le générateur sera disponible après validation des règles officielles.</small></div>'}</div><p class="fine-print">Les statistiques décrivent uniquement les résultats historiques vérifiés. Elles ne prédisent pas les prochains tirages.</p></section>`
+ const day=dayNumber(state.date)
+ const weekdays=[['1','Lundi'],['2','Mardi'],['3','Mercredi'],['4','Jeudi'],['5','Vendredi'],['6','Samedi'],['7','Dimanche']]
+ return heading('ESPACE PERSONNEL','Votre espace <em>d’analyse.</em>','Configurez le jour, le tirage et le nombre de boules à afficher.')+
+ '<section class="panel generator"><div class="panel-head"><div><div class="eyebrow">GÉNÉRATEUR COMMUN</div><h2>Préparez votre tirage</h2></div><span class="spark">✧</span></div>'+
+ '<div class="machine-stage real-machine"><div class="machine-cabinet"><div class="machine-dome"><div class="machine-glass"></div><span class="machine-ball mb1">08</span><span class="machine-ball mb2">24</span><span class="machine-ball mb3">36</span><span class="machine-ball mb4">51</span><span class="machine-ball mb5">72</span><span class="machine-ball mb6">15</span><span class="machine-ball mb7">63</span><span class="machine-ball mb8">29</span></div><div class="machine-neck"></div><div class="machine-exit"><span>BOULES</span><span class="exit-ball">36</span></div><div class="machine-base"><b>HOMME TALENTUEUX</b><small>MACHINE DE SÉLECTION</small></div></div><span class="machine-caption">MACHINE ANIMÉE · TIRAGE COMMUN</span></div>'+
+ '<div class="controls"><label>01 · NOMBRE DE BOULES<input id="count" type="number" min="1" max="90" value="3"><small>Indiquez combien de boules afficher.</small></label><label>02 · DATE DU TIRAGE<input id="date" type="date" value="'+safe(state.date)+'"><small id="date-label">'+safe(dateLabel(state.date))+'</small></label><label>03 · JOUR DU TIRAGE<select id="weekday">'+weekdays.map(w=>'<option value="'+w[0]+'" '+(Number(w[0])===day?'selected':'')+'>'+w[1]+'</option>').join('')+'</select><small>Choisissez un jour de lundi à dimanche.</small></label><label>04 · TIRAGE DU JOUR<select id="schedule" '+(state.schedules.length?'':'disabled')+'><option value="">'+(state.schedules.length?'Choisir le tirage':'Aucun tirage prévu ce jour')+'</option>'+state.schedules.map(s=>'<option value="'+s.id+'">'+safe(s.draw_label)+' · '+(s.draw_time?s.draw_time.slice(0,5):'')+'</option>').join('')+'</select><small>Les tirages changent selon le jour choisi.</small></label></div>'+
+ '<div class="shared-info"><span class="shared-dot"></span><div><b>Combinaison commune à tous les utilisateurs</b><small>Pour le même jeu, la même date et le même tirage, le serveur conserve la même séquence de boules.</small></div></div>'+
+ '<button class="launch" id="launch" '+(!game||!game.rules_confirmed||!state.schedules.length?'disabled':'')+'>✦ &nbsp; LANCER <span>→</span></button><p class="launch-note">'+(game&&!game.rules_confirmed?'Les règles du jeu doivent encore être validées avant d’activer la génération.':'Choisissez le jour et le tirage pour continuer.')+'</p></section>'+
+ '<section class="panel result-panel"><div class="panel-head"><div><div class="eyebrow">COMBINAISON DU SERVEUR</div><h2>Les boules sélectionnées</h2></div><span class="result-count">'+state.numbers.length+' boule(s)</span></div><div class="result-zone">'+(state.numbers.length?state.numbers.map(n=>'<span class="result-ball">'+ball(n)+'</span>').join(''):'<div class="empty"><span>◎</span><b>Les boules apparaîtront ici</b><small>Une seule combinaison sera conservée sur le serveur pour ce tirage et partagée avec tous les utilisateurs.</small></div>')+'</div><p class="fine-print">Cette combinaison est générée par HOMME TALENTUEUX. Elle n’est pas un résultat officiel de la LONATO et ne prédit pas le tirage réel. Aucun gain n’est garanti.</p></section>'
 }
 function historyContent(){
  return heading('VOTRE ACTIVITÉ','Votre <em>historique.</em>','Retrouvez les combinaisons enregistrées dans votre compte.')+`<section class="panel list-panel"><div class="list-head"><h2>Combinaisons sauvegardées</h2><span>${state.history.length} entrée(s)</span></div>${state.history.length?state.history.map(h=>`<article class="history-item"><div><b>${safe(h.lottery_games?.name||'Jeu')}</b><small>${safe(h.target_date)} · ${h.generation_mode==='analysis'?'Analyse historique':'Aléatoire'}</small></div><div class="history-balls">${(h.numbers||[]).map(n=>`<span>${ball(n)}</span>`).join('')}</div></article>`).join(''):'<div class="empty-list">Aucune combinaison enregistrée pour le moment.</div>'}</section>`
@@ -69,28 +71,20 @@ function resultsContent(){
  return heading('DONNÉES OFFICIELLES','Les <em>résultats.</em>','Seuls les résultats contrôlés et vérifiés seront affichés ici.')+`<section class="panel list-panel"><div class="list-head"><h2>Résultats vérifiés</h2><span>Source contrôlée</span></div><div class="empty-list">Aucun résultat officiel vérifié n'est encore enregistré. Nous n'afficherons pas de données inventées.</div></section>`
 }
 function profileContent(){
- return heading('VOTRE COMPTE','Mon <em>profil.</em>','Informations de votre espace personnel.')+`<section class="panel profile"><div class="profile-avatar">${initials(state.user.email)}</div><div><small>ADRESSE E-MAIL</small><b>${safe(state.user.email)}</b></div><div><small>IDENTIFIANT</small><b class="uid">${safe(state.user.id)}</b></div><button class="btn outline" data-logout>Se déconnecter</button></section>`
+ const p=state.profile||{}
+ return heading('VOTRE COMPTE','Mon <em>profil.</em>','Gérez les informations de votre compte.')+'<form class="panel profile" id="profile-form"><div class="profile-avatar">'+initials(p.display_name||state.user.phone||'U')+'</div><label>Nom complet<input name="display_name" value="'+safe(p.display_name||'')+'" placeholder="Votre nom" required></label><div><small>NUMÉRO DE CONNEXION</small><b>'+safe(state.user.phone||'Non renseigné')+'</b><small>Ce numéro sert à vous connecter.</small></div><label>Adresse e-mail facultative<input name="contact_email" type="email" value="'+safe(p.contact_email||'')+'" placeholder="vous@exemple.com"></label><label>Autre numéro facultatif<input name="contact_phone" type="tel" value="'+safe(p.contact_phone||'')+'" placeholder="+228 …"></label><button class="btn gold" type="submit">Enregistrer mon profil</button><div id="profile-message" class="message"></div><button class="btn outline" type="button" data-logout>Se déconnecter</button></form>'
 }
 async function launch(){
- const game=state.games.find(g=>g.id===state.gameId),count=Number($('#count')?.value),date=$('#date')?.value,schedule=$('#schedule')?.value,mode=$('input[name="mode"]:checked')?.value||'analysis'
+ const game=state.games.find(g=>g.id===state.gameId),count=Number($('#count')?.value),date=$('#date')?.value,schedule=$('#schedule')?.value
  if(!game?.rules_confirmed){alert('Les règles officielles de ce jeu doivent être confirmées avant toute génération.');return}
  if(!Number.isInteger(count)||count<1||count>(game.max_number-game.min_number+1)){alert('Saisissez un nombre de boules valide.');return}
  if(!date||!schedule){alert('Choisissez une date et un tirage disponible.');return}
- const button=$('#launch');button.disabled=true;button.textContent='ANALYSE EN COURS…'
- const {data:past,error}=await db.from('official_draw_results').select('numbers').eq('game_id',game.id).eq('verification_status','verified')
- if(error){alert('Impossible de charger les résultats vérifiés.');button.disabled=false;return}
- let pool=[]
- if(mode==='analysis'){
-  if(!past?.length){alert('Aucun résultat officiel vérifié disponible pour analyser ce jeu.');button.disabled=false;return}
-  const freq={};past.forEach(row=>(row.numbers||[]).forEach(n=>freq[n]=(freq[n]||0)+1))
-  pool=Array.from({length:game.max_number-game.min_number+1},(_,i)=>game.min_number+i).sort((a,b)=>(freq[b]||0)-(freq[a]||0)||a-b)
- }else{
-  pool=Array.from({length:game.max_number-game.min_number+1},(_,i)=>game.min_number+i)
-  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
- }
- state.numbers=pool.slice(0,count).sort((a,b)=>a-b)
- const {error:saveError}=await db.from('generated_combinations').insert({user_id:state.user.id,game_id:game.id,draw_schedule_id:schedule,target_date:date,requested_count:count,generation_mode:mode,numbers:state.numbers,analysis_snapshot:mode==='analysis'?{source:'official_draw_results',verified_draws:past.length}:{source:'random'}})
- if(saveError)alert('La sélection a été calculée, mais son enregistrement a échoué.')
+ const button=$('#launch');button.disabled=true;button.textContent='PRÉPARATION…'
+ const {data:numbers,error}=await db.rpc('get_shared_draw_numbers',{p_game_id:game.id,p_schedule_id:schedule,p_draw_date:date,p_count:count})
+ if(error){alert(error.message||'Impossible de préparer la combinaison commune.');button.disabled=false;button.innerHTML='✦ &nbsp; LANCER <span>→</span>';return}
+ state.numbers=Array.isArray(numbers)?numbers:[]
+ const {error:saveError}=await db.from('generated_combinations').insert({user_id:state.user.id,game_id:game.id,draw_schedule_id:schedule,target_date:date,requested_count:count,generation_mode:'random',numbers:state.numbers,analysis_snapshot:{source:'shared_server_draw',shared:true}})
+ if(saveError)console.error('Historique personnel non enregistré:',saveError)
  await loadData();privatePage()
 }
 document.addEventListener('click',async e=>{
@@ -104,19 +98,30 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('[data-go]')){e.preventDefault();state.page='home';privatePage()}
 })
 document.addEventListener('change',async e=>{
- if(e.target.id==='game'){state.gameId=e.target.value;await loadSchedules();privatePage()}
- if(e.target.id==='date'){state.date=e.target.value;await loadSchedules();privatePage()}
+ if(e.target.id==='date'){state.date=e.target.value;const w=$('#weekday');if(w)w.value=String(dayNumber(state.date));await loadSchedules();privatePage()}
+ if(e.target.id==='weekday'){
+  const wanted=Number(e.target.value),d=new Date((state.date||new Date().toISOString().slice(0,10))+'T12:00:00'),current=d.getDay()===0?7:d.getDay();
+  d.setDate(d.getDate()+((wanted-current+7)%7));state.date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  await loadSchedules();privatePage()
+ }
 })
 document.addEventListener('submit',async e=>{
- if(e.target.id!=='auth-form')return
- e.preventDefault()
- const form=new FormData(e.target),email=form.get('email'),password=form.get('password'),signup=e.target.querySelector('button').textContent.includes('Créer')
- const msg=$('#auth-message');msg.textContent='Connexion en cours…'
- if(!db){msg.textContent='La configuration du service est incomplète.';return}
- const res=signup?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password})
- if(res.error){msg.textContent=res.error.message;return}
- if(signup&&!res.data.session){msg.textContent='Compte créé. Vérifiez votre e-mail pour confirmer votre inscription.';return}
- if(res.data.user){state.user=res.data.user;await loadData();privatePage()}
+ if(e.target.id==='auth-form'){
+  e.preventDefault();const form=new FormData(e.target),phoneRaw=String(form.get('phone')||'').replace(/[\s().-]/g,''),phone=phoneRaw.startsWith('+')?phoneRaw:(phoneRaw.startsWith('228')?'+'+phoneRaw:'+228'+phoneRaw),password=String(form.get('password')||''),signup=e.target.dataset.mode==='signup',msg=$('#auth-message');
+  if(signup&&password!==form.get('password_confirm')){msg.textContent='Les deux mots de passe ne correspondent pas.';return}
+  if(!/^\+[1-9]\d{7,14}$/.test(phone)){msg.textContent='Entrez un numéro international valide, par exemple +22890000000.';return}
+  msg.textContent='Connexion en cours…';if(!db){msg.textContent='La configuration du service est incomplète.';return}
+  const res=signup?await db.auth.signUp({phone,password,options:{data:{display_name:String(form.get('display_name')||'').trim()}}}):await db.auth.signInWithPassword({phone,password});
+  if(res.error){msg.textContent=res.error.message;return}
+  if(signup&&!res.data.session){msg.textContent='Le compte est créé, mais Supabase demande encore une confirmation du téléphone. Il faut désactiver « Confirm phone » dans les paramètres Auth pour obtenir la connexion immédiate demandée.';return}
+  if(res.data.user){state.user=res.data.user;await loadData();privatePage()}
+  return
+ }
+ if(e.target.id==='profile-form'){
+  e.preventDefault();const form=new FormData(e.target),msg=$('#profile-message');msg.textContent='Enregistrement…';
+  const {error}=await db.from('profiles').upsert({id:state.user.id,display_name:String(form.get('display_name')||'').trim(),contact_email:String(form.get('contact_email')||'').trim()||null,contact_phone:String(form.get('contact_phone')||'').trim()||null,updated_at:new Date().toISOString()});
+  if(error){msg.textContent='Erreur : '+error.message;return}await loadData();privatePage();return
+ }
 })
 async function init(){
  if(!db){publicPage();return}
