@@ -1,0 +1,18 @@
+{
+  "name": "HOMME TALENTUEUX",
+  "short_name": "Homme Talentueux",
+  "description": "Outil d'analyse et de préparation de combinaisons de loto.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#071e17",
+  "theme_color": "#092b20",
+  "icons": [
+    {
+      "src": "/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
