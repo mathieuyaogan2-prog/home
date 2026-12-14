@@ -138,3 +138,47 @@
   .bottom-nav button{font-size:7.5px}
   .bottom-nav button span{font-size:17px}
 }
+
+/* LONATO source card and animated lottery choices */
+.operator-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:24px}
+.operator-card{position:relative;display:flex;align-items:center;gap:15px;min-width:0;min-height:164px;padding:18px;border:1px solid #e5c65b55;border-radius:17px;background:linear-gradient(145deg,#143d2b,#092419);color:#f7f4e7;text-decoration:none;box-shadow:0 14px 35px #0003;transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease;animation:operatorGlow 5s ease-in-out infinite}
+.operator-card:nth-child(2){animation-delay:-1.3s}.operator-card:nth-child(3){animation-delay:-2.7s}
+.operator-card:hover{transform:translateY(-5px);border-color:#f4d46c;box-shadow:0 20px 42px #0005,0 0 20px #e6c35a22}
+.operator-logo-wrap{width:76px;height:104px;flex:0 0 76px;display:grid;place-items:center;padding:7px;border:1px solid #f1d36d66;border-radius:12px;background:#081c14}
+.operator-logo-wrap img{width:100%;height:100%;object-fit:contain}
+.operator-copy{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+.operator-copy small{font-size:8px;letter-spacing:1.5px;color:#eacb64;font-weight:800}
+.operator-copy b{font:800 19px Manrope;color:#fff0b2}
+.operator-copy>span{font-size:10px;line-height:1.55;color:#b7c7b9}
+.operator-copy strong{font-size:9px;color:#f6d66d;letter-spacing:.4px}
+.operator-pending{opacity:.72;animation:none}
+.operator-pending .operator-copy b{font-size:17px}
+.operator-symbol{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;border:1px solid #ddc05d66;border-radius:15px;background:radial-gradient(circle,#1f6241,#082519);font:900 19px Manrope;color:#f7d86f}
+.operator-disclaimer{margin-top:16px;color:#8da397;font-size:9px;line-height:1.6}
+@keyframes operatorGlow{0%,100%{box-shadow:0 14px 35px #0003,0 0 0 #e6c35a00}50%{box-shadow:0 14px 35px #0003,0 0 18px #e6c35a20}}
+.game-picker{margin:0 0 22px;padding:15px;border:1px solid #e6c45b55;border-radius:15px;background:linear-gradient(145deg,#103b2a,#092519);overflow:hidden}
+.game-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.game-picker-heading small{font-size:9px;color:#98ad9e}
+.game-picker-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.game-option{display:flex;align-items:center;gap:10px;min-width:0;min-height:78px;padding:10px;border:1px solid #c6a64d55;border-radius:12px;background:#071e16;color:#f4f1df;text-align:left;cursor:pointer;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;animation:optionBreathe 4s ease-in-out infinite}
+.game-option:nth-child(2){animation-delay:-1.2s}.game-option:nth-child(3){animation-delay:-2.4s}
+.game-option:hover:not(:disabled){transform:translateY(-3px);border-color:#f2cf5c;box-shadow:0 0 17px #d6b65a24}
+.game-option.active{border-color:#f5d45f;background:linear-gradient(145deg,#18472f,#092519);box-shadow:inset 0 0 0 1px #e7c75b55}
+.game-option>img{width:38px;height:56px;flex:0 0 38px;object-fit:contain;padding:2px}
+.game-option-symbol{width:38px;height:42px;flex:0 0 38px;display:grid;place-items:center;border:1px solid #d9bc5c;border-radius:9px;color:#f4d46a;font:900 12px Manrope}
+.game-option-copy{display:flex;flex:1;flex-direction:column;gap:5px;min-width:0}
+.game-option-copy b{font-size:10px;color:#f6e6ab;line-height:1.3}
+.game-option-copy small{font-size:8px;color:#9eb2a3;line-height:1.3}
+.game-option-state{font-size:8px;color:#f3d568;white-space:nowrap}
+.game-option.pending{opacity:.48;cursor:not-allowed;animation:none}
+@keyframes optionBreathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.08)}}
+@media(max-width:760px){
+ .operator-grid{grid-template-columns:1fr;gap:11px}
+ .operator-card{min-height:126px;padding:14px}
+ .operator-logo-wrap{width:62px;height:88px;flex-basis:62px}
+ .operator-symbol{width:62px;height:62px;flex-basis:62px}
+ .game-picker{padding:12px;margin-bottom:18px}
+ .game-picker-options{display:flex;gap:9px;overflow-x:auto;padding:2px 1px 7px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+ .game-option{flex:0 0 224px;scroll-snap-align:start;min-height:72px}
+}
+@media(prefers-reduced-motion:reduce){.operator-card,.game-option{animation:none;transition:none}}
