@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 560" role="img" aria-labelledby="title desc">
 <title id="title">Machine professionnelle de sélection de boules HOMME TALENTUEUX</title><desc id="desc">Machine de loto avec globe transparent, boules en mouvement, panneau de commandes et clavier de boules numérotées de 1 à 90.</desc>
-<defs>
+<defs>\n <style>.floating-ball{animation:floatBall 4.2s ease-in-out infinite;animation-delay:var(--delay)}@keyframes floatBall{0%,100%{transform:translate(0,0)}25%{transform:translate(9px,-7px)}50%{transform:translate(-8px,9px)}75%{transform:translate(5px,6px)}}</style>
  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a7"/><stop offset=".25" stop-color="#d8b14a"/><stop offset=".52" stop-color="#fff0a0"/><stop offset=".78" stop-color="#997026"/><stop offset="1" stop-color="#f5d978"/></linearGradient>
  <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#275d3d"/><stop offset=".45" stop-color="#102f21"/><stop offset="1" stop-color="#061b14"/></linearGradient>
  <radialGradient id="glass" cx=".32" cy=".2" r=".85"><stop stop-color="#fff" stop-opacity=".34"/><stop offset=".28" stop-color="#d7f1e4" stop-opacity=".12"/><stop offset=".72" stop-color="#8dc6a5" stop-opacity=".06"/><stop offset="1" stop-color="#e7f5e9" stop-opacity=".18"/></radialGradient>
