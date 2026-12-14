@@ -35,7 +35,7 @@ async function loadData(){
   db.from('lottery_games').select('*').eq('is_active',true).order('name'),
   db.from('generated_combinations').select('id,target_date,requested_count,generation_mode,numbers,analysis_snapshot,created_at,lottery_games(name)').order('created_at',{ascending:false}).limit(50),
   db.from('profiles').select('*').eq('id',state.user.id).maybeSingle(),
-  db.from('official_draw_results').select('id,draw_date,draw_number,numbers,bonus_numbers,source_url,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').order('draw_date',{ascending:false}).limit(40)
+  db.from('official_draw_results').select('id,draw_date,draw_number,draw_schedule_id,numbers,bonus_numbers,source_url,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').order('draw_date',{ascending:false}).limit(40)
  ])
  state.games=g.data||[];state.history=h.data||[];state.profile=p.data||null;state.results=r.data||[]
  if(!state.gameId&&state.games.length)state.gameId=state.games.find(g=>g.slug==='loto-national')?.id||state.games[0].id
@@ -50,7 +50,7 @@ async function loadSchedules(){
 function privatePage(){
  const game=state.games.find(g=>g.id===state.gameId)
  const page=state.page
- const body=page==='home'?gameSelector()+homeContent(game):page==='history'?historyContent():page==='results'?resultsContent():page==='subscriptions'?subscriptionContent():profileContent()
+ const body=page==='home'?homeContent(game):page==='history'?historyContent():page==='results'?resultsContent():page==='subscriptions'?subscriptionContent():profileContent()
  $('#app').innerHTML=`<div class="private"><header class="private-top">${brand()}<div class="account"><span class="avatar">${initials(state.profile?.display_name||state.user.phone||"U")}</span><span class="account-name"><b>${safe(state.profile?.display_name||"Mon espace")}</b><small>${safe(state.user.phone||"Compte personnel")}</small></span><button class="icon-btn" data-logout title="Déconnexion">↪</button></div></header><main class="dashboard">${body}</main><nav class="bottom-nav"><button class="${page==='home'?'active':''}" data-page="home"><span>⌂</span>Accueil</button><button class="${page==='history'?'active':''}" data-page="history"><span>◷</span>Historique</button><button class="${page==='results'?'active':''}" data-page="results"><span>◎</span>Résultats</button><button class="${page==='subscriptions'?'active':''}" data-page="subscriptions"><span>◇</span>Abonnement</button><button class="${page==='profile'?'active':''}" data-page="profile"><span>♙</span>Profil</button></nav><footer class="private-foot">HOMME TALENTUEUX <span>Les tirages sont aléatoires · Aucun gain garanti</span></footer></div>`
 }
 function heading(kicker,title,sub){return `<section class="dash-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p>${sub}</p></div><span class="secure">● ESPACE SÉCURISÉ</span></section>`}
@@ -79,8 +79,35 @@ function historyContent(){
 }
 function resultsContent(){
  const rows=state.results||[];
- const sourceFallback='https://lonato.tg/nos-jeux/resultats-des-tirages/';
- return heading('DONNÉES OFFICIELLES','Les <em>résultats.</em>','Résultats importés depuis la source officielle LONATO et archivés par date.')+`<section class="panel list-panel"><div class="list-head"><h2>Résultats officiels vérifiés</h2><span>${rows.length} résultat(s)</span></div>${rows.length?rows.map(r=>`<article class="history-item official-result-item"><div><b>${safe(r.lottery_games?.name||'Loto')} · ${safe(r.draw_schedules?.draw_label||'Tirage')}</b><small>${safe(r.draw_date)}${r.draw_number?' · Tirage n°'+safe(r.draw_number):''} · Vérifié</small></div><div class="history-balls">${(r.numbers||[]).map(n=>`<span>${ball(n)}</span>`).join('')}</div>${(r.bonus_numbers||[]).length?`<div class="bonus-result"><small>BONUS</small><div class="history-balls">${r.bonus_numbers.map(n=>`<span>${ball(n)}</span>`).join('')}</div></div>`:''}<a class="source-link" href="${safe(r.source_url||sourceFallback)}" target="_blank" rel="noopener noreferrer">Consulter la source LONATO ↗</a></article>`).join(''):'<div class="empty-list">Aucun résultat officiel vérifié n’est encore enregistré. Les résultats apparaîtront ici après leur importation et leur contrôle.</div>'}</section>`
+ const today=state.date||new Date().toISOString().slice(0,10);
+ const now=new Date();
+ const todayLabel=dateLabel(today);
+ const schedules=state.schedules||[];
+ const resultBySchedule=new Map(rows.filter(r=>r.draw_date===today).map(r=>[r.draw_schedule_id,r]));
+ const cards=schedules.map(s=>{
+  const result=resultBySchedule.get(s.id);
+  const drawTime=(s.draw_time||'').slice(0,5);
+  const [hh,mm]=drawTime.split(':').map(Number);
+  const drawAt=new Date(today+'T'+drawTime+':00');
+  const passed=Number.isFinite(drawAt.getTime())&&now>=drawAt;
+  const status=result?'Résultat officiel publié':passed?'En attente du résultat officiel':'Tirage programmé';
+  const statusClass=result?'published':passed?'waiting':'scheduled';
+  return '<article class="today-draw-card '+statusClass+'"><div class="today-draw-top"><div><span class="draw-time">'+safe(drawTime||'--:--')+'</span><h3>'+safe(s.draw_label)+'</h3></div><span class="draw-status '+statusClass+'"><i></i>'+status+'</span></div>'+
+   (result?'<div class="today-result-balls">'+(result.numbers||[]).map(n=>'<span>'+ball(n)+'</span>').join('')+'</div>'+
+    ((result.bonus_numbers||[]).length?'<div class="today-bonus"><small>NUMÉROS BONUS</small><div class="history-balls">'+result.bonus_numbers.map(n=>'<span>'+ball(n)+'</span>').join('')+'</div></div>':'')+
+    '<div class="today-result-meta">'+(result.draw_number?'Tirage n°'+safe(result.draw_number)+' · ':'')+'Source officielle vérifiée <a href="'+safe(result.source_url||'https://lonato.tg/nos-jeux/resultats-des-tirages/')+'" target="_blank" rel="noopener noreferrer">Voir la source ↗</a></div>'
+    :'<p class="draw-placeholder">'+(passed?'Le tirage est passé. Nous attendons la publication et la vérification du résultat officiel.':'Le résultat sera affiché ici après sa publication officielle.')+'</p>')+
+  '</article>'
+ }).join('');
+ const archives=rows.filter(r=>r.draw_date!==today);
+ return heading('SUIVI DES TIRAGES','Les <em>résultats.</em>','Suivez les tirages du jour et consultez les résultats officiels vérifiés.')+
+ '<section class="today-results"><div class="today-results-heading"><div><div class="eyebrow">PROGRAMME DU JOUR</div><h2>'+safe(todayLabel)+'</h2></div><a href="https://lonato.tg/nos-jeux/resultats-des-tirages/" target="_blank" rel="noopener noreferrer">Source LONATO ↗</a></div>'+
+ (cards?'<div class="today-draw-list">'+cards+'</div>':'<div class="empty-list">Aucun tirage national programmé pour cette date.</div>')+
+ '<p class="results-refresh-note">Les résultats ne sont affichés qu’après réception et vérification. Un tirage passé sans résultat reste indiqué « En attente » : aucun numéro n’est inventé.</p></section>'+
+ '<section class="panel list-panel archive-results"><div class="list-head"><h2>Résultats précédents</h2><span>'+archives.length+' résultat(s)</span></div>'+
+ (archives.length?archives.map(r=>'<article class="history-item official-result-item"><div><b>'+safe(r.lottery_games?.name||'Loto national')+' · '+safe(r.draw_schedules?.draw_label||'Tirage')+'</b><small>'+safe(r.draw_date)+(r.draw_number?' · Tirage n°'+safe(r.draw_number):'')+' · Vérifié</small></div><div class="history-balls">'+(r.numbers||[]).map(n=>'<span>'+ball(n)+'</span>').join('')+'</div>'+
+ ((r.bonus_numbers||[]).length?'<div class="bonus-result"><small>BONUS</small><div class="history-balls">'+r.bonus_numbers.map(n=>'<span>'+ball(n)+'</span>').join('')+'</div></div>':'')+
+ '<a class="source-link" href="'+safe(r.source_url||'https://lonato.tg/nos-jeux/resultats-des-tirages/')+'" target="_blank" rel="noopener noreferrer">Consulter la source ↗</a></article>').join(''):'<div class="empty-list">Aucun ancien résultat vérifié.</div>')+'</section>'
 }
 function profileContent(){
  const p=state.profile||{}
