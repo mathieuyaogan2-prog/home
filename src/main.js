@@ -129,4 +129,5 @@ async function init(){
   if(session?.user){state.user=session.user;await loadData();privatePage()}else{state.user=null;publicPage()}
  })
 }
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('PWA:',err)))}
 init()
