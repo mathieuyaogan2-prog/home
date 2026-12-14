@@ -49,3 +49,35 @@
 .machine-output{bottom:24px;z-index:2;max-width:94%;flex-wrap:wrap;max-height:72px;overflow:auto}
 .machine-caption{bottom:4px;z-index:1}
 @media(max-width:760px){.real-machine{height:350px}.machine-cabinet{transform:scale(.88) translateY(-10px)}.machine-output{bottom:25px;gap:5px;min-width:145px}.ejected-ball{width:27px;height:27px}}
+
+
+/* Refonte jaune-or et machine professionnelle */
+:root{--gold:#f2ca50;--line:#e9c85b2b}
+.brand b,.eyebrow,.dash-heading h1 em,.games h2 em{color:#f5d45f}
+.gold,.launch{background:linear-gradient(115deg,#ffe47a 0%,#f2c94c 42%,#c99524 100%);color:#18291c;box-shadow:0 9px 28px #e4bd3e35}
+.panel{border-color:#e7c54f66;background:linear-gradient(145deg,#17442e,#0b2a1e)}
+.panel-head h2{color:#fff4cf}
+.real-machine{height:455px;max-width:720px;margin:20px auto 25px;padding:8px 14px 52px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 46%,#426c42 0,#173d2b 50%,#082319 100%);border:1px solid #f3d66e99;box-shadow:inset 0 0 50px #0008,0 18px 40px #0005;overflow:hidden}
+.machine-art{display:block;width:100%;height:420px;max-width:610px;object-fit:contain;filter:drop-shadow(0 12px 20px #0007)}
+.machine-output{bottom:27px;left:50%;z-index:3;min-height:38px;max-width:92%;min-width:190px;flex-wrap:wrap;padding:5px 12px;border:1px solid #f5d66e;background:linear-gradient(180deg,#081e15,#1b432b);box-shadow:0 5px 18px #0009}
+.machine-caption{bottom:7px;z-index:2;color:#f4d66e;font-size:7px;letter-spacing:1.7px}
+.vertical-controls{grid-template-columns:minmax(0,1fr);gap:17px;margin:20px 0 22px}
+.vertical-controls label{padding:14px 15px;border:1px solid #e9c85b55;border-radius:11px;background:#f1cf4c0b;font-size:10px;letter-spacing:1px}
+.vertical-controls input,.vertical-controls select{min-height:48px;padding:13px 14px;border:1px solid #b99b4b;background:#081f17;color:#fff8df;border-radius:9px;font-size:13px}
+.vertical-controls input:focus,.vertical-controls select:focus{border-color:#ffdf67;box-shadow:0 0 0 3px #f2ca5022}
+.vertical-controls small{font-size:9px;color:#c4b98c}
+.launch{min-height:54px;font-size:13px;letter-spacing:2.4px}
+.launch:disabled{filter:saturate(.5);opacity:.55}
+.result-zone{border-color:#e9c85b88;background:#071e17}
+.result-ball{border-color:#f5d66e;background:radial-gradient(circle at 30% 24%,#fff 0 8%,#fff3bf 30%,#e6bd42 72%,#9b6d1d 100%)}
+.result-count,.list-head>span{color:#f4d66e}
+.bottom-nav button.active{color:#ffdc62}
+.icon-btn{border-color:#d9b84f88;color:#ffdf75}
+.icon-btn:hover{background:#f2ca501b;border-color:#f6d86b}
+@media(max-width:760px){
+ .real-machine{height:370px;padding:2px 5px 48px}
+ .machine-art{height:345px}
+ .machine-output{bottom:24px;min-width:150px;gap:5px}
+ .machine-caption{font-size:6px;letter-spacing:1px}
+ .vertical-controls{grid-template-columns:minmax(0,1fr)}
+}
