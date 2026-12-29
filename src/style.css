@@ -290,3 +290,13 @@
 .admin-review-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
 .admin-retention-note{margin:16px 2px;color:#9fb3a5;font-size:10px;line-height:1.7}
 @media(max-width:600px){.admin-upload-panel,.admin-review-card{padding:15px}.admin-upload-fields,.admin-review-fields{grid-template-columns:1fr}.admin-review-head{align-items:flex-start;flex-direction:column}}
+
+
+/* Subscription gate and admin entry */
+.subscription-gate,.admin-entry{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0;padding:16px 18px;border:1px solid #e5c65b66;border-radius:13px;background:linear-gradient(135deg,#153d2b,#092419);color:#fff2c5}
+.subscription-gate{display:block;text-align:center}
+.subscription-gate b,.admin-entry b{display:block;font:800 14px Manrope;color:#ffe28a}
+.subscription-gate p,.admin-entry small{display:block;margin:7px 0 12px;color:#bdcbbf;font-size:11px;line-height:1.55}
+.admin-entry{margin-top:18px}
+.admin-entry small{margin:5px 0 0}
+@media(max-width:600px){.subscription-gate,.admin-entry{align-items:stretch;flex-direction:column;text-align:center}.admin-entry .btn{width:100%}}
