@@ -124,7 +124,7 @@ function subscriptionContent(){
  const selected=monthly?'1 mois · 2 000 F CFA':quarterly?'4 mois · 7 500 F CFA':'';
  const pending=localStorage.getItem('ht_pending_payment');
  const pendingCheckout=localStorage.getItem('ht_pending_checkout_url')||'';
- const savedName=String(p.display_name||'').trim().split(/\\s+/).filter(Boolean);
+ const savedName=String(p.display_name||'').trim().split(/\s+/).filter(Boolean);
  const firstName=savedName.shift()||'';
  const lastName=savedName.join(' ');
  const savedPhone=normalizePhone(state.user?.phone||p.contact_phone||'');
@@ -276,7 +276,7 @@ document.addEventListener('submit',async e=>{
   };
   if(!payload.first_name||!payload.last_name){msg.textContent='Renseignez votre prénom et votre nom.';return}
   if(!payload.network){msg.textContent='Choisissez votre opérateur Mobile Money.';return}
-  if(!/^\\+228\\d{8}$/.test(payload.customer_phone)){msg.textContent='Entrez un numéro togolais valide de 8 chiffres.';return}
+  if(!/^\+228\d{8}$/.test(payload.customer_phone)){msg.textContent='Entrez un numéro togolais valide de 8 chiffres.';return}
   button.disabled=true;button.textContent='Envoi de la demande…';msg.textContent='Connexion sécurisée à SasPay…';
   try{
    const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:payload});
