@@ -179,21 +179,10 @@ document.addEventListener('submit',async e=>{
   localStorage.setItem('ht_pending_payment',data.payment_id);
   window.location.assign(data.checkout_url);return;
  }
-
-document.addEventListener('submit',async e=>{
- if(e.target.id==='subscription-payment-form'){
-  e.preventDefault();const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
-  const payload={action:'create',plan_id:e.target.dataset.plan,customer_name:String(form.get('customer_name')||'').trim(),customer_email:String(form.get('customer_email')||'').trim(),customer_phone:String(form.get('customer_phone')||'').replace(/[\\s().-]/g,'')};
-  button.disabled=true;button.textContent='Préparation du paiement…';msg.textContent='';
-  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:payload});
-  if(error||!data?.ok||!data?.checkout_url){msg.textContent=data?.error||error?.message||'Impossible de préparer le paiement.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return}
-  localStorage.setItem('ht_pending_payment',data.payment_id);
-  window.location.assign(data.checkout_url);return;
- }
  if(e.target.id==='auth-form'){
-  e.preventDefault();const form=new FormData(e.target),phoneRaw=String(form.get('phone')||'').replace(/[\s().-]/g,''),phone=phoneRaw.startsWith('+')?phoneRaw:(phoneRaw.startsWith('228')?'+'+phoneRaw:'+228'+phoneRaw),password=String(form.get('password')||''),signup=e.target.dataset.mode==='signup',msg=$('#auth-message');
+  e.preventDefault();const form=new FormData(e.target),phoneRaw=String(form.get('phone')||'').replace(/[\\s().-]/g,''),phone=phoneRaw.startsWith('+')?phoneRaw:(phoneRaw.startsWith('228')?'+'+phoneRaw:'+228'+phoneRaw),password=String(form.get('password')||''),signup=e.target.dataset.mode==='signup',msg=$('#auth-message');
   if(signup&&password!==form.get('password_confirm')){msg.textContent='Les deux mots de passe ne correspondent pas.';return}
-  if(!/^\+[1-9]\d{7,14}$/.test(phone)){msg.textContent='Entrez un numéro international valide, par exemple +22890000000.';return}
+  if(!/^\\+[1-9]\\d{7,14}$/.test(phone)){msg.textContent='Entrez un numéro international valide, par exemple +22890000000.';return}
   msg.textContent='Connexion en cours…';if(!db){msg.textContent='La configuration du service est incomplète.';return}
   const res=signup?await db.auth.signUp({phone,password,options:{data:{display_name:String(form.get('display_name')||'').trim()}}}):await db.auth.signInWithPassword({phone,password});
   if(res.error){msg.textContent=res.error.message;return}
