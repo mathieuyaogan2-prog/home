@@ -5,7 +5,7 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const db = url && key ? createClient(url, key) : null
 const $ = (s, root=document) => root.querySelector(s)
-const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], results:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'' }
+const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], results:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'' }
 const dayNumber = d => { const n = new Date(d+'T12:00:00').getDay(); return n===0?7:n }
 const dateLabel = d => new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'))
 const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -123,12 +123,62 @@ function subscriptionContent(){
  const monthly=state.selectedSubscription==='month-1',quarterly=state.selectedSubscription==='month-4',p=state.profile||{};
  const selected=monthly?'1 mois · 2 000 F CFA':quarterly?'4 mois · 7 500 F CFA':'';
  const pending=localStorage.getItem('ht_pending_payment');
- return heading('OFFRES & ACCÈS','Votre <em>abonnement.</em>','Choisissez une formule puis renseignez vos coordonnées pour continuer.')+
+ const pendingCheckout=localStorage.getItem('ht_pending_checkout_url')||'';
+ const savedName=String(p.display_name||'').trim().split(/\\s+/).filter(Boolean);
+ const firstName=savedName.shift()||'';
+ const lastName=savedName.join(' ');
+ const savedPhone=normalizePhone(state.user?.phone||p.contact_phone||'');
+ const localPhone=savedPhone.startsWith('+228')?savedPhone.slice(4):'';
+ const networkOptions=state.paymentNetworks.map(n=>'<option value="'+safe(n.code)+'">'+safe(n.name)+'</option>').join('');
+ const networkPlaceholder=state.paymentNetworkError?'Opérateurs indisponibles':'Chargement des opérateurs…';
+ return heading('OFFRES & ACCÈS','Votre <em>abonnement.</em>','Choisissez une formule puis payez directement depuis votre téléphone.')+
  (state.paymentNotice?'<div class="panel payment-notice" role="status">'+safe(state.paymentNotice)+'</div>':'')+
  '<section class="subscription-grid"><article class="panel subscription-card"><div class="eyebrow">FORMULE MENSUELLE</div><h2>1 mois</h2><div class="subscription-price">2 000 <small>F CFA</small></div><p>Une formule valable pendant 30 jours.</p><button class="btn gold large full '+(monthly?'selected':'')+'" data-subscribe="month-1">Choisir cette formule</button></article><article class="panel subscription-card"><div class="eyebrow">FORMULE ÉCONOMIQUE</div><h2>4 mois</h2><div class="subscription-price">7 500 <small>F CFA</small></div><p>Une formule valable pendant 120 jours.</p><button class="btn gold large full '+(quarterly?'selected':'')+'" data-subscribe="month-4">Choisir cette formule</button></article></section>'+
- (selected?'<form class="panel payment-form" id="subscription-payment-form" data-plan="'+(monthly?'month-1':'month-4')+'"><div class="eyebrow">FINALISER VOTRE COMMANDE</div><h2>'+selected+'</h2><label>Nom complet<input name="customer_name" required autocomplete="name" value="'+safe(p.display_name||'')+'" placeholder="Votre nom complet"></label><label>Adresse e-mail<input name="customer_email" type="email" required autocomplete="email" value="'+safe(p.contact_email||'')+'" placeholder="vous@exemple.com"></label><label>Numéro de téléphone<input name="customer_phone" type="tel" required autocomplete="tel" value="'+safe(state.user.phone||p.contact_phone||'')+'" placeholder="+22890000000"></label><button class="btn gold large full" type="submit" id="start-payment">Continuer vers le paiement sécurisé <span>→</span></button><div id="payment-message" class="message" role="status" aria-live="polite"></div><small class="auth-hint">Le paiement est traité sur la page sécurisée SasPay. Votre abonnement ne sera activé qu’après confirmation du paiement.</small></form>':'')+
- (pending?'<section class="panel payment-pending"><h2>Un paiement est en attente</h2><p>Si tu as terminé le paiement sur SasPay, vérifie son statut ici.</p><button class="btn outline" id="verify-payment" type="button" data-verify-payment>Vérifier mon paiement</button><div id="verify-message" class="message"></div></section>':'');
+ (selected?'<form class="panel payment-form" id="subscription-payment-form" data-plan="'+(monthly?'month-1':'month-4')+'"><div class="eyebrow">PAIEMENT MOBILE MONEY</div><h2>'+selected+'</h2>'+
+ '<div class="payment-country"><span class="payment-flag">🇹🇬</span><span><small>PAYS DE PAIEMENT</small><strong>Togo</strong></span><b>+228 · XOF</b></div>'+
+ '<div class="payment-name-grid"><label>Prénom<input name="first_name" required autocomplete="given-name" value="'+safe(firstName)+'" placeholder="Votre prénom"></label><label>Nom<input name="last_name" required autocomplete="family-name" value="'+safe(lastName)+'" placeholder="Votre nom"></label></div>'+
+ '<label>Opérateur mobile<select id="customer-network" name="network" required '+(state.paymentNetworks.length?'':'disabled')+'><option value="">'+(state.paymentNetworkError?'Opérateurs indisponibles':(state.paymentNetworks.length?'Choisir votre opérateur':networkPlaceholder))+'</option>'+networkOptions+'</select></label>'+
+ '<div id="network-status" class="payment-hint">'+(state.paymentNetworkError?safe(state.paymentNetworkError):'Choisissez le portefeuille Mobile Money qui recevra la demande de paiement.')+'</div>'+
+ '<label>Numéro Mobile Money<div class="phone-field"><span>+228</span><input name="customer_phone" type="tel" inputmode="numeric" maxlength="12" required autocomplete="tel-national" value="'+safe(localPhone)+'" placeholder="90 00 00 00"></div></label>'+
+ '<button class="btn gold large full" type="submit" id="start-payment" '+(state.paymentNetworks.length?'':'disabled')+'>Payer '+(monthly?'2 000':'7 500')+' F CFA <span>→</span></button><div id="payment-message" class="message" role="status" aria-live="polite"></div>'+
+ '<small class="auth-hint">Une demande de paiement sera envoyée sur votre téléphone. Votre abonnement sera activé après confirmation du paiement par SasPay.</small></form>':'')+
+ (pending?'<section class="panel payment-pending"><h2>Paiement en attente</h2><p>Validez la demande sur votre téléphone (notification ou menu USSD), puis vérifiez le statut ici.</p>'+(pendingCheckout?'<a class="btn outline" href="'+safe(pendingCheckout)+'" target="_blank" rel="noopener noreferrer">Ouvrir la page sécurisée SasPay</a>':'')+'<button class="btn outline" id="verify-payment" type="button" data-verify-payment>Vérifier mon paiement</button><div id="verify-message" class="message"></div></section>':'');
 }
+
+async function loadPaymentNetworks(){
+ const select=$('#customer-network');
+ if(!select||!db||!state.user)return;
+ select.disabled=true;
+ select.innerHTML='<option value="">Chargement des opérateurs…</option>';
+ const status=$('#network-status');
+ const button=$('#start-payment');
+ if(button)button.disabled=true;
+ try{
+  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:{action:'networks'}});
+  if(error||!data?.ok||!Array.isArray(data.networks)){
+   const message=data?.error||error?.message||'Impossible de charger les opérateurs Mobile Money.';
+   state.paymentNetworkError=message;
+   state.paymentNetworks=[];
+   select.innerHTML='<option value="">Opérateurs indisponibles</option>';
+   if(status)status.textContent=message;
+   return;
+  }
+  state.paymentNetworks=data.networks;
+  state.paymentNetworkError='';
+  select.innerHTML='<option value="">Choisir votre opérateur</option>'+state.paymentNetworks.map(n=>'<option value="'+safe(n.code)+'">'+safe(n.name)+'</option>').join('');
+  select.disabled=state.paymentNetworks.length===0;
+  if(status)status.textContent=state.paymentNetworks.length?'Choisissez votre opérateur Mobile Money.':'Aucun opérateur togolais actif n’est actuellement retourné par SasPay.';
+ }catch(error){
+  const message=error?.message||'Connexion à SasPay impossible pour charger les opérateurs.';
+  state.paymentNetworkError=message;
+  state.paymentNetworks=[];
+  select.innerHTML='<option value="">Opérateurs indisponibles</option>';
+  if(status)status.textContent=message;
+ }finally{
+  if(button)button.disabled=state.paymentNetworks.length===0;
+ }
+}
+
 async function launch(){
  const game=state.games.find(g=>g.id===state.gameId),count=Number($('#count')?.value),date=state.date,schedule=$('#schedule')?.value
  if(!game?.rules_confirmed){alert('Les règles officielles de ce jeu doivent être confirmées avant toute génération.');return}
@@ -164,7 +214,7 @@ async function verifyPendingPayment(automatic=false){
   }
   const status=String(data.status||'PENDING').toUpperCase();
   if(status==='SUCCESS'){
-   localStorage.removeItem('ht_pending_payment');
+   localStorage.removeItem('ht_pending_payment');localStorage.removeItem('ht_pending_checkout_url');
    state.paymentNotice='Paiement confirmé. Votre abonnement est activé.';
    state.page='subscriptions';
    await loadData();
@@ -172,7 +222,7 @@ async function verifyPendingPayment(automatic=false){
    return;
   }
   if(['FAILED','CANCELLED','EXPIRED'].includes(status)){
-   localStorage.removeItem('ht_pending_payment');
+   localStorage.removeItem('ht_pending_payment');localStorage.removeItem('ht_pending_checkout_url');
    state.paymentNotice='Le paiement n’a pas été confirmé. Vous pouvez choisir une formule pour recommencer.';
    state.page='subscriptions';
    privatePage();
@@ -194,13 +244,13 @@ document.addEventListener('click',async e=>{
  if(auth)authPage(auth)
  if(e.target.closest('[data-back]'))publicPage()
  const page=e.target.closest('[data-page]')?.dataset.page
- if(page){state.page=page;privatePage()}
+ if(page){state.page=page;privatePage();if(page==='subscriptions')await loadPaymentNetworks()}
  const selectGame=e.target.closest('[data-select-game]');
  if(selectGame){const selected=state.games.find(g=>g.id===selectGame.dataset.selectGame);if(selected&&selected.rules_confirmed&&Number.isInteger(selected.min_number)&&Number.isInteger(selected.max_number)){state.gameId=selected.id;state.numbers=[];await loadSchedules();privatePage()}}
  if(e.target.closest('[data-logout]')){const button=e.target.closest('[data-logout]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}const {error}=await db.auth.signOut({scope:'local'});if(error){if(button){button.disabled=false;button.removeAttribute('aria-busy')}alert('La déconnexion a échoué : '+error.message);return}state.user=null;state.numbers=[];state.page='home';state.history=[];state.profile=null;publicPage()}
  if(e.target.closest('[data-clear-history]')){if(confirm('Effacer tout votre historique ?')){const {error}=await db.from('generated_combinations').delete().eq('user_id',state.user.id);if(error){alert(error.message);return}await loadData();privatePage()}}
  if(e.target.closest('[data-verify-payment]')){await verifyPendingPayment(false);return}
- const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;state.paymentNotice='';privatePage();document.querySelector('#subscription-payment-form')?.scrollIntoView({behavior:'smooth',block:'start'})}
+ const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;state.paymentNotice='';privatePage();document.querySelector('#subscription-payment-form')?.scrollIntoView({behavior:'smooth',block:'start'});await loadPaymentNetworks()}
  if(e.target.closest('#launch'))launch()
  if(e.target.closest('[data-go]')){e.preventDefault();state.page='home';privatePage()}
 })
@@ -213,16 +263,42 @@ document.addEventListener('change',async e=>{
 })
 document.addEventListener('submit',async e=>{
  if(e.target.id==='subscription-payment-form'){
-  e.preventDefault();const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
-  const payload={action:'create',plan_id:e.target.dataset.plan,customer_name:String(form.get('customer_name')||'').trim(),customer_email:String(form.get('customer_email')||'').trim(),customer_phone:normalizePhone(form.get('customer_phone'))};
-  button.disabled=true;button.textContent='Préparation du paiement…';msg.textContent='';
-  if(!/^\+[1-9]\d{7,14}$/.test(payload.customer_phone)){msg.textContent='Entrez un numéro international valide, par exemple +22890000000.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return;}
-  let data=null,error=null;
-  try{const result=await db.functions.invoke('saspay-subscriptions',{body:payload});data=result.data;error=result.error;}
-  catch(invokeError){error=invokeError;}
-  if(error||!data?.ok||!data?.checkout_url){msg.textContent=data?.error||error?.message||'Impossible de préparer le paiement. Vérifiez votre connexion puis réessayez.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return}
-  localStorage.setItem('ht_pending_payment',data.payment_id);
-  window.location.assign(data.checkout_url);return;
+  e.preventDefault();
+  const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
+  const payload={
+   action:'create',
+   plan_id:e.target.dataset.plan,
+   first_name:String(form.get('first_name')||'').trim(),
+   last_name:String(form.get('last_name')||'').trim(),
+   country:'TG',
+   network:String(form.get('network')||''),
+   customer_phone:normalizePhone(form.get('customer_phone'))
+  };
+  if(!payload.first_name||!payload.last_name){msg.textContent='Renseignez votre prénom et votre nom.';return}
+  if(!payload.network){msg.textContent='Choisissez votre opérateur Mobile Money.';return}
+  if(!/^\\+228\\d{8}$/.test(payload.customer_phone)){msg.textContent='Entrez un numéro togolais valide de 8 chiffres.';return}
+  button.disabled=true;button.textContent='Envoi de la demande…';msg.textContent='Connexion sécurisée à SasPay…';
+  try{
+   const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:payload});
+   if(error||!data?.ok){
+    msg.textContent=data?.error||error?.message||'SasPay n’a pas accepté la demande. Réessayez.';
+    button.disabled=false;button.textContent='Payer '+(payload.plan_id==='month-1'?'2 000':'7 500')+' F CFA →';
+    return;
+   }
+   localStorage.setItem('ht_pending_payment',data.payment_id);
+   if(data.checkout_url)localStorage.setItem('ht_pending_checkout_url',data.checkout_url);
+   else localStorage.removeItem('ht_pending_checkout_url');
+   state.paymentNotice=data.message+(data.instructions?' '+data.instructions:'');
+   privatePage();
+   if(data.payment_mode==='hosted'&&data.checkout_url){
+    const pendingMessage=$('#verify-message');
+    if(pendingMessage)pendingMessage.textContent='Pour cet opérateur, SasPay exige sa page de paiement sécurisée. Ouvrez-la avec le bouton ci-dessus sans fermer HOMME TALENTUEUX.';
+   }
+  }catch(error){
+   msg.textContent=error?.message||'Une erreur empêche de joindre SasPay. Vérifiez votre connexion puis réessayez.';
+   button.disabled=false;button.textContent='Réessayer le paiement';
+  }
+  return;
  }
  if(e.target.id==='auth-form'){
   e.preventDefault();const form=new FormData(e.target),phone=normalizePhone(form.get('phone')),password=String(form.get('password')||''),signup=e.target.dataset.mode==='signup',msg=$('#auth-message');
