@@ -263,3 +263,6 @@
 .payment-form .phone-field:focus-within{border-color:#eacb62;box-shadow:0 0 0 3px #eacb6222}
 .payment-hint{color:#b9c7bd;font-size:11px;line-height:1.5;margin-top:-8px}
 @media(max-width:600px){.payment-name-grid{grid-template-columns:1fr}.payment-country{padding:11px}.payment-form select,.payment-form input{font-size:16px}}
+
+
+.profile-email-note{display:block;margin-top:7px;color:#b9c7bd;font-size:11px;line-height:1.55;font-weight:500}
