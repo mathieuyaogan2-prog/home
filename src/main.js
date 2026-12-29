@@ -11,6 +11,12 @@ const dateLabel = d => new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'nume
 const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const ball = n => String(n).padStart(2,'0')
 const initials = s => (s||'U').slice(0,1).toUpperCase()
+const normalizePhone = value => {
+ let phone = String(value ?? '').trim().replace(/[^\d+]/g,'')
+ if(phone.startsWith('00')) phone = '+' + phone.slice(2)
+ if(!phone.startsWith('+')) phone = phone.startsWith('228') ? '+' + phone : '+228' + phone
+ return phone
+}
 
 function brand(){return '<a class="brand" href="#" data-go="home"><span class="brand-mark"><img src="/brand-icon.svg" alt=""></span><span class="brand-label">HOMME <b>TALENTUEUX</b><small>ANALYSE &amp; SÉLECTION</small></span></a>'}
 function publicPage(){
@@ -208,8 +214,9 @@ document.addEventListener('change',async e=>{
 document.addEventListener('submit',async e=>{
  if(e.target.id==='subscription-payment-form'){
   e.preventDefault();const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
-  const payload={action:'create',plan_id:e.target.dataset.plan,customer_name:String(form.get('customer_name')||'').trim(),customer_email:String(form.get('customer_email')||'').trim(),customer_phone:String(form.get('customer_phone')||'').replace(/[\\s().-]/g,'')};
+  const payload={action:'create',plan_id:e.target.dataset.plan,customer_name:String(form.get('customer_name')||'').trim(),customer_email:String(form.get('customer_email')||'').trim(),customer_phone:normalizePhone(form.get('customer_phone'))};
   button.disabled=true;button.textContent='Préparation du paiement…';msg.textContent='';
+  if(!/^\+[1-9]\d{7,14}$/.test(payload.customer_phone)){msg.textContent='Entrez un numéro international valide, par exemple +22890000000.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return;}
   let data=null,error=null;
   try{const result=await db.functions.invoke('saspay-subscriptions',{body:payload});data=result.data;error=result.error;}
   catch(invokeError){error=invokeError;}
@@ -218,9 +225,9 @@ document.addEventListener('submit',async e=>{
   window.location.assign(data.checkout_url);return;
  }
  if(e.target.id==='auth-form'){
-  e.preventDefault();const form=new FormData(e.target),phoneRaw=String(form.get('phone')||'').replace(/[\\s().-]/g,''),phone=phoneRaw.startsWith('+')?phoneRaw:(phoneRaw.startsWith('228')?'+'+phoneRaw:'+228'+phoneRaw),password=String(form.get('password')||''),signup=e.target.dataset.mode==='signup',msg=$('#auth-message');
+  e.preventDefault();const form=new FormData(e.target),phone=normalizePhone(form.get('phone')),password=String(form.get('password')||''),signup=e.target.dataset.mode==='signup',msg=$('#auth-message');
   if(signup&&password!==form.get('password_confirm')){msg.textContent='Les deux mots de passe ne correspondent pas.';return}
-  if(!/^\\+[1-9]\\d{7,14}$/.test(phone)){msg.textContent='Entrez un numéro international valide, par exemple +22890000000.';return}
+  if(!/^\+[1-9]\d{7,14}$/.test(phone)){msg.textContent='Entrez un numéro international valide, par exemple +22890000000.';return}
   msg.textContent='Connexion en cours…';if(!db){msg.textContent='La configuration du service est incomplète.';return}
   const res=signup?await db.auth.signUp({phone,password,options:{data:{display_name:String(form.get('display_name')||'').trim()}}}):await db.auth.signInWithPassword({phone,password});
   if(res.error){msg.textContent=res.error.message;return}
