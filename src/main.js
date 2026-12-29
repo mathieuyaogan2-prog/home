@@ -145,6 +145,18 @@ function subscriptionContent(){
  (pending?'<section class="panel payment-pending"><h2>Paiement en attente</h2><p>Validez la demande sur votre téléphone (notification ou menu USSD), puis vérifiez le statut ici.</p>'+(pendingCheckout?'<a class="btn outline" href="'+safe(pendingCheckout)+'" target="_blank" rel="noopener noreferrer">Ouvrir la page sécurisée SasPay</a>':'')+'<button class="btn outline" id="verify-payment" type="button" data-verify-payment>Vérifier mon paiement</button><div id="verify-message" class="message"></div></section>':'');
 }
 
+async function functionErrorMessage(error,fallback){
+ try{
+  const response=error?.context;
+  if(response&&typeof response.clone==='function'){
+   const body=await response.clone().json();
+   if(body?.error)return String(body.error);
+   if(body?.message)return String(body.message);
+  }
+ }catch{}
+ return error?.message||fallback;
+}
+
 async function loadPaymentNetworks(){
  const select=$('#customer-network');
  if(!select||!db||!state.user)return;
@@ -156,7 +168,7 @@ async function loadPaymentNetworks(){
  try{
   const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:{action:'networks'}});
   if(error||!data?.ok||!Array.isArray(data.networks)){
-   const message=data?.error||error?.message||'Impossible de charger les opérateurs Mobile Money.';
+   const message=data?.error||(error?await functionErrorMessage(error,'Impossible de charger les opérateurs Mobile Money.'):'Impossible de charger les opérateurs Mobile Money.');
    state.paymentNetworkError=message;
    state.paymentNetworks=[];
    select.innerHTML='<option value="">Opérateurs indisponibles</option>';
@@ -281,7 +293,7 @@ document.addEventListener('submit',async e=>{
   try{
    const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:payload});
    if(error||!data?.ok){
-    msg.textContent=data?.error||error?.message||'SasPay n’a pas accepté la demande. Réessayez.';
+    msg.textContent=data?.error||(error?await functionErrorMessage(error,'SasPay n’a pas accepté la demande. Réessayez.'):'SasPay n’a pas accepté la demande. Réessayez.');
     button.disabled=false;button.textContent='Payer '+(payload.plan_id==='month-1'?'2 000':'7 500')+' F CFA →';
     return;
    }
