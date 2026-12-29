@@ -1,4 +1,4 @@
-const CACHE_NAME='ht-pwa-v5';
+const CACHE_NAME='ht-pwa-v6';
 const CORE_ASSETS=['/','/offline.html','/manifest.webmanifest','/brand-icon.svg','/pwa-icon.svg','/pwa-icon-maskable.svg','/lottery-machine.svg','/lonato-logo.svg'];
 
 self.addEventListener('install',event=>{
