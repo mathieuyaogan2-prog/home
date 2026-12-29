@@ -227,3 +227,12 @@
  .today-result-balls span{width:clamp(36px,11vw,43px);height:clamp(36px,11vw,43px);font-size:12px}
  .today-result-meta{align-items:flex-start;flex-direction:column}
 }
+
+.payment-form{max-width:620px;margin:18px auto;padding:24px;display:grid;gap:15px}
+.payment-form h2,.payment-pending h2{margin:0;color:#fff0c2;font:800 21px Manrope}
+.payment-form label{display:grid;gap:7px;color:#f2dfaa;font-size:12px;font-weight:700}
+.payment-form input{width:100%;padding:14px 13px;border:1px solid #c9a84e66;border-radius:10px;background:#071f17;color:#fff;font:inherit;outline:none}
+.payment-form input:focus{border-color:#eacb62;box-shadow:0 0 0 3px #eacb6222}
+.payment-pending{max-width:620px;margin:18px auto;padding:20px}
+.payment-pending p{color:#b9c7bd;font-size:12px}
+@media(max-width:600px){.payment-form{padding:17px;margin:14px 0}.payment-form input{font-size:16px}}
