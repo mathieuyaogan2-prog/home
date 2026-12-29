@@ -303,7 +303,8 @@
 
 
 /* Abonnement requis : panneau au-dessus du générateur, fermable sans débloquer */
-.subscription-gate-panel{position:relative;max-width:760px;margin:0 auto 20px;padding:27px 24px 23px;border:1px solid #e7c75b99;border-radius:18px;background:radial-gradient(circle at 50% 0%,#24543a 0,#103a29 46%,#092419 100%);box-shadow:0 18px 48px #0004,inset 0 1px #fff2;text-align:center;color:#fff3c9;animation:gateAppear .28s ease-out}
+.controls.vertical-controls{position:relative;isolation:isolate}
+.subscription-gate-panel{position:absolute;z-index:5;inset:-5px 0 -5px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:none;margin:0;padding:22px 24px 20px;border:1px solid #e7c75b99;border-radius:18px;background:radial-gradient(circle at 50% 0%,#24543a 0,#103a29 46%,#092419 100%);box-shadow:0 18px 48px #0004,inset 0 1px #fff2;text-align:center;color:#fff3c9;animation:gateAppear .28s ease-out}
 .subscription-gate-close{position:absolute;top:10px;right:12px;width:36px;height:36px;border:1px solid #e7d28a55;border-radius:50%;background:#061b14;color:#f8e7b0;font-size:25px;line-height:1;cursor:pointer}
 .subscription-gate-icon{width:48px;height:48px;margin:0 auto 12px;display:grid;place-items:center;border:1px solid #e9cb68;border-radius:50%;background:#f0d36a18;color:#f3d46e;font-size:23px}
 .subscription-gate-panel h2{margin:7px 35px 9px;font:800 clamp(20px,4vw,27px) Manrope;color:#ffe69a}
@@ -312,5 +313,5 @@
 .subscription-gate-panel>.btn{min-width:min(100%,290px);justify-content:center}
 .subscription-gate-panel>small{display:block;margin-top:12px;color:#aebfae;font-size:10px;line-height:1.5}
 @keyframes gateAppear{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:600px){.subscription-gate-panel{margin:0 0 16px;padding:23px 15px 18px;border-radius:14px}.subscription-gate-panel h2{margin-left:28px;margin-right:28px}.subscription-gate-benefits{align-items:flex-start;flex-direction:column;gap:8px;width:max-content;max-width:100%;margin-bottom:16px}.subscription-gate-panel>.btn{width:100%;min-width:0}}
+@media(max-width:600px){.subscription-gate-panel{inset:-5px 0 -5px 0;margin:0;padding:18px 14px;border-radius:14px}.subscription-gate-panel h2{margin-left:28px;margin-right:28px}.subscription-gate-benefits{align-items:flex-start;flex-direction:column;gap:8px;width:max-content;max-width:100%;margin-bottom:16px}.subscription-gate-panel>.btn{width:100%;min-width:0}}
 @media(prefers-reduced-motion:reduce){.subscription-gate-panel{animation:none}}
