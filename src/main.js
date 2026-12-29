@@ -5,14 +5,14 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const db = url && key ? createClient(url, key) : null
 const $ = (s, root=document) => root.querySelector(s)
-const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], results:[], profile:null, numbers:[], selectedSubscription:null }
+const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], results:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'' }
 const dayNumber = d => { const n = new Date(d+'T12:00:00').getDay(); return n===0?7:n }
 const dateLabel = d => new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'))
 const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const ball = n => String(n).padStart(2,'0')
 const initials = s => (s||'U').slice(0,1).toUpperCase()
 
-function brand(){return '<a class="brand" href="#" data-go="home"><span class="brand-mark"><span>HT</span></span><span>HOMME <b>TALENTUEUX</b></span></a>'}
+function brand(){return '<a class="brand" href="#" data-go="home"><span class="brand-mark"><img src="/brand-icon.svg" alt=""></span><span class="brand-label">HOMME <b>TALENTUEUX</b><small>ANALYSE &amp; SÉLECTION</small></span></a>'}
 function publicPage(){
  $('#app').innerHTML=`
  <div class="public">
@@ -118,9 +118,10 @@ function subscriptionContent(){
  const selected=monthly?'1 mois · 2 000 F CFA':quarterly?'4 mois · 7 500 F CFA':'';
  const pending=localStorage.getItem('ht_pending_payment');
  return heading('OFFRES & ACCÈS','Votre <em>abonnement.</em>','Choisissez une formule puis renseignez vos coordonnées pour continuer.')+
+ (state.paymentNotice?'<div class="panel payment-notice" role="status">'+safe(state.paymentNotice)+'</div>':'')+
  '<section class="subscription-grid"><article class="panel subscription-card"><div class="eyebrow">FORMULE MENSUELLE</div><h2>1 mois</h2><div class="subscription-price">2 000 <small>F CFA</small></div><p>Une formule valable pendant 30 jours.</p><button class="btn gold large full '+(monthly?'selected':'')+'" data-subscribe="month-1">Choisir cette formule</button></article><article class="panel subscription-card"><div class="eyebrow">FORMULE ÉCONOMIQUE</div><h2>4 mois</h2><div class="subscription-price">7 500 <small>F CFA</small></div><p>Une formule valable pendant 120 jours.</p><button class="btn gold large full '+(quarterly?'selected':'')+'" data-subscribe="month-4">Choisir cette formule</button></article></section>'+
  (selected?'<form class="panel payment-form" id="subscription-payment-form" data-plan="'+(monthly?'month-1':'month-4')+'"><div class="eyebrow">FINALISER VOTRE COMMANDE</div><h2>'+selected+'</h2><label>Nom complet<input name="customer_name" required autocomplete="name" value="'+safe(p.display_name||'')+'" placeholder="Votre nom complet"></label><label>Adresse e-mail<input name="customer_email" type="email" required autocomplete="email" value="'+safe(p.contact_email||'')+'" placeholder="vous@exemple.com"></label><label>Numéro de téléphone<input name="customer_phone" type="tel" required autocomplete="tel" value="'+safe(state.user.phone||p.contact_phone||'')+'" placeholder="+22890000000"></label><button class="btn gold large full" type="submit" id="start-payment">Continuer vers le paiement sécurisé <span>→</span></button><div id="payment-message" class="message" role="status" aria-live="polite"></div><small class="auth-hint">Le paiement est traité sur la page sécurisée SasPay. Votre abonnement ne sera activé qu’après confirmation du paiement.</small></form>':'')+
- (pending?'<section class="panel payment-pending"><h2>Un paiement est en attente</h2><p>Si tu as terminé le paiement sur SasPay, vérifie son statut ici.</p><button class="btn outline" type="button" data-verify-payment>Vérifier mon paiement</button><div id="verify-message" class="message"></div></section>':'');
+ (pending?'<section class="panel payment-pending"><h2>Un paiement est en attente</h2><p>Si tu as terminé le paiement sur SasPay, vérifie son statut ici.</p><button class="btn outline" id="verify-payment" type="button" data-verify-payment>Vérifier mon paiement</button><div id="verify-message" class="message"></div></section>':'');
 }
 async function launch(){
  const game=state.games.find(g=>g.id===state.gameId),count=Number($('#count')?.value),date=state.date,schedule=$('#schedule')?.value
@@ -137,6 +138,51 @@ async function launch(){
  if(saveError)console.error('Historique personnel non enregistré:',saveError)
  await loadData();privatePage()
 }
+
+async function verifyPendingPayment(automatic=false){
+ const paymentId=localStorage.getItem('ht_pending_payment');
+ const button=$('#verify-payment');
+ const message=$('#verify-message');
+ if(!paymentId){
+  const text='Aucun paiement en attente à vérifier.';
+  if(automatic)state.paymentNotice=text;else if(message)message.textContent=text;
+  return;
+ }
+ if(button){button.disabled=true;button.textContent='Vérification…';}
+ try{
+  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:{action:'verify',payment_id:paymentId}});
+  if(error||!data?.ok){
+   const text=data?.error||error?.message||'Vérification impossible. Réessayez dans un instant.';
+   if(automatic)state.paymentNotice=text;else if(message)message.textContent=text;
+   return;
+  }
+  const status=String(data.status||'PENDING').toUpperCase();
+  if(status==='SUCCESS'){
+   localStorage.removeItem('ht_pending_payment');
+   state.paymentNotice='Paiement confirmé. Votre abonnement est activé.';
+   state.page='subscriptions';
+   await loadData();
+   privatePage();
+   return;
+  }
+  if(['FAILED','CANCELLED','EXPIRED'].includes(status)){
+   localStorage.removeItem('ht_pending_payment');
+   state.paymentNotice='Le paiement n’a pas été confirmé. Vous pouvez choisir une formule pour recommencer.';
+   state.page='subscriptions';
+   privatePage();
+   return;
+  }
+  const text='Le paiement est encore en attente chez SasPay. Terminez la validation puis vérifiez à nouveau.';
+  if(automatic)state.paymentNotice=text;else if(message)message.textContent=text;
+ }catch(err){
+  const text=err?.message||'Une erreur est survenue pendant la vérification du paiement.';
+  if(automatic)state.paymentNotice=text;else if(message)message.textContent=text;
+ }finally{
+  const currentButton=$('#verify-payment');
+  if(currentButton){currentButton.disabled=false;currentButton.textContent='Vérifier mon paiement';}
+ }
+}
+
 document.addEventListener('click',async e=>{
  const auth=e.target.closest('[data-auth]')?.dataset.auth
  if(auth)authPage(auth)
@@ -147,18 +193,8 @@ document.addEventListener('click',async e=>{
  if(selectGame){const selected=state.games.find(g=>g.id===selectGame.dataset.selectGame);if(selected&&selected.rules_confirmed&&Number.isInteger(selected.min_number)&&Number.isInteger(selected.max_number)){state.gameId=selected.id;state.numbers=[];await loadSchedules();privatePage()}}
  if(e.target.closest('[data-logout]')){const button=e.target.closest('[data-logout]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}const {error}=await db.auth.signOut({scope:'local'});if(error){if(button){button.disabled=false;button.removeAttribute('aria-busy')}alert('La déconnexion a échoué : '+error.message);return}state.user=null;state.numbers=[];state.page='home';state.history=[];state.profile=null;publicPage()}
  if(e.target.closest('[data-clear-history]')){if(confirm('Effacer tout votre historique ?')){const {error}=await db.from('generated_combinations').delete().eq('user_id',state.user.id);if(error){alert(error.message);return}await loadData();privatePage()}}
- const verifyButton=e.target.closest('[data-verify-payment]');
- if(verifyButton){
-  const msg=$('#verify-message'),paymentId=localStorage.getItem('ht_pending_payment');
-  if(!paymentId){if(msg)msg.textContent='Aucun paiement en attente à vérifier.';return}
-  verifyButton.disabled=true;verifyButton.textContent='Vérification…';
-  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:{action:'verify',payment_id:paymentId}});
-  if(error||!data?.ok){if(msg)msg.textContent=data?.error||error?.message||'Vérification impossible.';}
-  else if(data.status==='SUCCESS'){localStorage.removeItem('ht_pending_payment');if(msg)msg.textContent='Paiement confirmé. Votre abonnement est activé.';await loadData();privatePage();return;}
-  else if(msg)msg.textContent='Paiement toujours en attente. Terminez la confirmation sur SasPay puis réessayez.';
-  verifyButton.disabled=false;verifyButton.textContent='Vérifier mon paiement';
- }
-\n const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;privatePage()}
+ if(e.target.closest('[data-verify-payment]')){await verifyPendingPayment(false);return}
+ const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;state.paymentNotice='';privatePage();document.querySelector('#subscription-payment-form')?.scrollIntoView({behavior:'smooth',block:'start'})}
  if(e.target.closest('#launch'))launch()
  if(e.target.closest('[data-go]')){e.preventDefault();state.page='home';privatePage()}
 })
@@ -174,8 +210,10 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
   const payload={action:'create',plan_id:e.target.dataset.plan,customer_name:String(form.get('customer_name')||'').trim(),customer_email:String(form.get('customer_email')||'').trim(),customer_phone:String(form.get('customer_phone')||'').replace(/[\\s().-]/g,'')};
   button.disabled=true;button.textContent='Préparation du paiement…';msg.textContent='';
-  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:payload});
-  if(error||!data?.ok||!data?.checkout_url){msg.textContent=data?.error||error?.message||'Impossible de préparer le paiement.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return}
+  let data=null,error=null;
+  try{const result=await db.functions.invoke('saspay-subscriptions',{body:payload});data=result.data;error=result.error;}
+  catch(invokeError){error=invokeError;}
+  if(error||!data?.ok||!data?.checkout_url){msg.textContent=data?.error||error?.message||'Impossible de préparer le paiement. Vérifiez votre connexion puis réessayez.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return}
   localStorage.setItem('ht_pending_payment',data.payment_id);
   window.location.assign(data.checkout_url);return;
  }
@@ -199,7 +237,12 @@ document.addEventListener('submit',async e=>{
 async function init(){
  if(!db){publicPage();return}
  const {data:{session}}=await db.auth.getSession()
- if(session?.user){state.user=session.user;await loadData();privatePage()}else publicPage()
+ if(session?.user){
+  state.user=session.user;await loadData();
+  const paymentReturn=new URLSearchParams(window.location.search).get('payment')==='return';
+  if(paymentReturn){state.page='subscriptions';privatePage();await verifyPendingPayment(true);window.history.replaceState({},'',window.location.pathname);}
+  else privatePage()
+ }else publicPage()
  db.auth.onAuthStateChange(async(_event,session)=>{
   if(session?.user){state.user=session.user;await loadData();privatePage()}else{state.user=null;publicPage()}
  })
@@ -210,5 +253,5 @@ async function init(){
   if(!error){state.results=data||[];privatePage()}
  },60000)
 }
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('PWA:',err)))}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(err=>console.warn('PWA:',err)))}
 init()

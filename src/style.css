@@ -236,3 +236,11 @@
 .payment-pending{max-width:620px;margin:18px auto;padding:20px}
 .payment-pending p{color:#b9c7bd;font-size:12px}
 @media(max-width:600px){.payment-form{padding:17px;margin:14px 0}.payment-form input{font-size:16px}}
+
+/* HOMME TALENTUEUX brand identity */
+.brand-mark{width:42px;height:42px;flex:none;padding:0;border:0;border-radius:0;background:transparent;overflow:visible}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.brand-label{display:grid;gap:3px;line-height:1.05}
+.brand-label small{font-size:7px;font-weight:700;letter-spacing:1.6px;color:#9fb4a5}
+.payment-notice{padding:14px 18px;margin:10px 0;border-color:#8eaa6655;color:#e6d28f;font-size:12px;line-height:1.6}
+@media(max-width:420px){.brand-mark{width:36px;height:36px}.brand-label{font-size:10px}.brand-label small{font-size:6px}}

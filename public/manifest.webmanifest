@@ -1,18 +1,41 @@
 {
+  "id": "/",
   "name": "HOMME TALENTUEUX",
-  "short_name": "Homme Talentueux",
-  "description": "Outil d'analyse et de préparation de combinaisons de loto.",
-  "start_url": "/",
+  "short_name": "Homme Talent.",
+  "description": "Outil mobile d'analyse historique et de préparation de combinaisons.",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
   "background_color": "#071e17",
   "theme_color": "#092b20",
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/pwa-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ouvrir mon espace",
+      "short_name": "Mon espace",
+      "url": "/"
     }
   ]
 }
