@@ -266,3 +266,27 @@
 
 
 .profile-email-note{display:block;margin-top:7px;color:#b9c7bd;font-size:11px;line-height:1.55;font-weight:500}
+
+
+/* Admin-only result image intake and publication */
+.admin-upload-panel{margin:0 0 20px;padding:22px}
+.admin-upload-fields,.admin-review-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:16px 0}
+.admin-upload-fields label,.admin-review-fields label{display:grid;gap:7px;color:#f1dfaa;font-size:11px;font-weight:800}
+.admin-upload-fields input,.admin-upload-fields select,.admin-review-fields input,.admin-review-fields select{width:100%;min-width:0;padding:12px;border:1px solid #c9a84e66;border-radius:9px;background:#071f17;color:#fff;font:inherit}
+.admin-upload-fields input[type=file]{padding:10px;font-size:10px}
+.admin-upload-fields small{color:#a9bcad;font-size:9px;font-weight:500}
+.admin-queue-section{display:grid;gap:13px}
+.admin-review-card{padding:18px;margin:0 0 12px}
+.admin-review-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.admin-review-head h3{margin:5px 0;color:#fff2c5;font:800 17px Manrope}
+.admin-review-head small{color:#a8b9ad;font-size:9px}
+.admin-review-status{padding:7px 10px;border-radius:20px;background:#d5b34b18;color:#f0d47a;font-size:9px;font-weight:800}
+.admin-result-image{display:block;width:100%;max-height:340px;object-fit:contain;object-position:left center;border-radius:10px;background:#061910;margin:0 0 13px}
+.admin-image-missing{padding:20px;background:#061910;color:#9fb3a5;border-radius:9px;font-size:10px}
+.admin-ai-suggestion{padding:12px;border:1px solid #d6b65a44;border-radius:9px;background:#f1d15a0c;color:#f4e8bd;font-size:11px}
+.admin-ai-suggestion p{margin:6px 0 0;line-height:1.6}
+.admin-errors{margin:10px 0;padding:10px 10px 10px 26px;border-radius:8px;background:#7b38251f;color:#f1b5a3;font-size:10px;line-height:1.6}
+.admin-waiting,.admin-published-note{color:#b5c6b9;font-size:11px;line-height:1.6}
+.admin-review-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.admin-retention-note{margin:16px 2px;color:#9fb3a5;font-size:10px;line-height:1.7}
+@media(max-width:600px){.admin-upload-panel,.admin-review-card{padding:15px}.admin-upload-fields,.admin-review-fields{grid-template-columns:1fr}.admin-review-head{align-items:flex-start;flex-direction:column}}
