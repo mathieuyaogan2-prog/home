@@ -177,6 +177,12 @@ function subscriptionContent(){
  (pending?'<section class="panel payment-pending"><h2>Paiement en attente</h2><p>Validez la demande sur votre téléphone (notification ou menu USSD), puis vérifiez le statut ici.</p>'+(pendingCheckout?'<a class="btn outline" href="'+safe(pendingCheckout)+'" target="_blank" rel="noopener noreferrer">Ouvrir la page sécurisée SasPay</a>':'')+'<button class="btn outline" id="verify-payment" type="button" data-verify-payment>Vérifier mon paiement</button><div id="verify-message" class="message"></div></section>':'');
 }
 
+async function refreshAdminQueue(){
+ const {data,error}=await db.functions.invoke('admin-results',{body:{action:'status'}});
+ if(error||!data?.ok){state.isAdmin=false;state.adminQueue=[];return false}
+ state.isAdmin=true;state.adminQueue=data.inbox||[];state.adminSchedules=data.schedules||[];return true
+}
+
 async function functionErrorMessage(error,fallback){
  try{
   const response=error?.context;
@@ -293,6 +299,23 @@ document.addEventListener('click',async e=>{
  if(selectGame){const selected=state.games.find(g=>g.id===selectGame.dataset.selectGame);if(selected&&selected.rules_confirmed&&Number.isInteger(selected.min_number)&&Number.isInteger(selected.max_number)){state.gameId=selected.id;state.numbers=[];await loadSchedules();privatePage()}}
  if(e.target.closest('[data-logout]')){const button=e.target.closest('[data-logout]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}const {error}=await db.auth.signOut({scope:'local'});if(error){if(button){button.disabled=false;button.removeAttribute('aria-busy')}alert('La déconnexion a échoué : '+error.message);return}state.user=null;state.numbers=[];state.page='home';state.history=[];state.profile=null;publicPage()}
  if(e.target.closest('[data-clear-history]')){if(confirm('Effacer tout votre historique ?')){const {error}=await db.from('generated_combinations').delete().eq('user_id',state.user.id);if(error){alert(error.message);return}await loadData();privatePage()}}
+ if(e.target.closest('[data-admin-refresh]')){await refreshAdminQueue();privatePage();return}
+ const publishButton=e.target.closest('[data-publish-result]');
+ if(publishButton){
+  const card=publishButton.closest('[data-admin-card]'),get=name=>card?.querySelector('[name="'+name+'"]')?.value||'';
+  const parse=name=>get(name).split(/[;,\\s]+/).map(v=>Number(v)).filter(Number.isFinite);
+  publishButton.disabled=true;publishButton.textContent='Publication…';
+  const {data,error}=await db.functions.invoke('admin-results',{body:{action:'publish',inbox_id:publishButton.dataset.publishResult,game_id:get('game_id'),draw_schedule_id:get('draw_schedule_id'),draw_date:get('draw_date'),numbers:parse('numbers'),bonus_numbers:parse('bonus_numbers'),draw_number:get('draw_number')}});
+  if(error||!data?.ok){alert(data?.error||await functionErrorMessage(error,'Publication impossible.'));publishButton.disabled=false;publishButton.textContent='Vérifier et publier';return}
+  alert('Résultat publié. Il restera visible pendant 3 jours.');await loadData();state.page='admin';privatePage();return
+ }
+ const rejectButton=e.target.closest('[data-reject-result]');
+ if(rejectButton){
+  if(!confirm('Rejeter cette image ?'))return;
+  const {data,error}=await db.functions.invoke('admin-results',{body:{action:'reject',inbox_id:rejectButton.dataset.rejectResult}});
+  if(error||!data?.ok){alert(data?.error||'Rejet impossible.');return}
+  await loadData();state.page='admin';privatePage();return
+ }
  if(e.target.closest('[data-verify-payment]')){await verifyPendingPayment(false);return}
  const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;state.paymentNotice='';privatePage();document.querySelector('#subscription-payment-form')?.scrollIntoView({behavior:'smooth',block:'start'});await loadPaymentNetworks()}
  if(e.target.closest('#launch'))launch()
@@ -306,6 +329,25 @@ document.addEventListener('change',async e=>{
  }
 })
 document.addEventListener('submit',async e=>{
+ if(e.target.id==='admin-upload-form'){
+  e.preventDefault();
+  const form=e.target,button=$('#admin-upload-submit'),message=$('#admin-upload-message');
+  const file=form.querySelector('input[name="image"]')?.files?.[0];
+  if(!file){if(message)message.textContent='Choisissez une image.';return}
+  if(file.size>500*1024){if(message)message.textContent='L’image doit peser au maximum 500 Ko.';return}
+  const {data:{session}}=await db.auth.getSession();
+  if(!session?.access_token){if(message)message.textContent='Votre session a expiré. Reconnectez-vous.';return}
+  button.disabled=true;button.textContent='Envoi de l’image…';
+  try{
+   const formData=new FormData(form);formData.set('action','upload');
+   const response=await fetch(url+'/functions/v1/admin-results',{method:'POST',headers:{'Authorization':'Bearer '+session.access_token,'apikey':key},body:formData});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||!result.ok)throw new Error(result.error||'Import impossible.');
+   alert(result.message||'Image importée. Analyse en attente.');
+   await loadData();state.page='admin';privatePage();
+  }catch(error){if(message)message.textContent=error?.message||'Erreur pendant l’import.';button.disabled=false;button.textContent='Importer et analyser l’image →'}
+  return;
+ }
  if(e.target.id==='subscription-payment-form'){
   e.preventDefault();
   const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
@@ -378,7 +420,7 @@ async function init(){
  // Refresh verified result rows while the results screen is open.
  window.setInterval(async()=>{
   if(!state.user||state.page!=='results')return
-  const {data,error}=await db.from('official_draw_results').select('id,draw_date,draw_number,draw_schedule_id,numbers,bonus_numbers,source_url,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').order('draw_date',{ascending:false}).limit(40)
+  const {data,error}=await db.from('official_draw_results').select('id,draw_date,draw_number,draw_schedule_id,numbers,bonus_numbers,source_url,public_visible_until,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').gt('public_visible_until',new Date().toISOString()).order('draw_date',{ascending:false}).limit(40)
   if(!error){state.results=data||[];privatePage()}
  },60000)
 }
