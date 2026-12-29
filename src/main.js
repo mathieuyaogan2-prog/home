@@ -117,7 +117,7 @@ function resultsContent(){
 }
 function profileContent(){
  const p=state.profile||{}
- return heading('VOTRE COMPTE','Mon <em>profil.</em>','Gérez les informations de votre compte.')+'<form class="panel profile" id="profile-form"><div class="profile-avatar">'+initials(p.display_name||state.user.phone||'U')+'</div><label>Nom complet<input name="display_name" value="'+safe(p.display_name||'')+'" placeholder="Votre nom" required></label><label>Adresse e-mail (requise pour les paiements)<input name="contact_email" type="email" autocomplete="email" value="'+safe(p.contact_email||'')+'" placeholder="vous@exemple.com" required><small class="profile-email-note">À enregistrer une seule fois. Elle sera transmise à SasPay en arrière-plan et ne sera pas demandée dans le formulaire de paiement.</small></label><button class="btn gold" type="submit">Enregistrer mon profil</button><div id="profile-message" class="message"></div><button class="btn outline" type="button" data-logout>Se déconnecter</button></form>'
+ return heading('VOTRE COMPTE','Mon <em>profil.</em>','Gérez les informations de votre compte.')+'<form class="panel profile" id="profile-form"><div class="profile-avatar">'+initials(p.display_name||state.user.phone||'U')+'</div><label>Nom complet<input name="display_name" value="'+safe(p.display_name||'')+'" placeholder="Votre nom" required></label><label>Adresse e-mail<input name="contact_email" type="email" autocomplete="email" value="'+safe(p.contact_email||'')+'" placeholder="vous@exemple.com"><small class="profile-email-note">Vous pouvez l’enregistrer ici ou saisir une adresse directement au moment du paiement.</small></label><button class="btn gold" type="submit">Enregistrer mon profil</button><div id="profile-message" class="message"></div><button class="btn outline" type="button" data-logout>Se déconnecter</button></form>'
 }
 function subscriptionContent(){
  const monthly=state.selectedSubscription==='month-1',quarterly=state.selectedSubscription==='month-4',p=state.profile||{};
@@ -137,6 +137,7 @@ function subscriptionContent(){
  (selected?'<form class="panel payment-form" id="subscription-payment-form" data-plan="'+(monthly?'month-1':'month-4')+'"><div class="eyebrow">PAIEMENT MOBILE MONEY</div><h2>'+selected+'</h2>'+
  '<div class="payment-country"><span class="payment-flag">🇹🇬</span><span><small>PAYS DE PAIEMENT</small><strong>Togo</strong></span><b>+228 · XOF</b></div>'+
  '<div class="payment-name-grid"><label>Prénom<input name="first_name" required autocomplete="given-name" value="'+safe(firstName)+'" placeholder="Votre prénom"></label><label>Nom<input name="last_name" required autocomplete="family-name" value="'+safe(lastName)+'" placeholder="Votre nom"></label></div>'+
+ '<label>Adresse e-mail<input name="customer_email" type="email" required autocomplete="email" value="'+safe(p.contact_email||state.user?.email||'')+'" placeholder="vous@exemple.com"></label>'+
  '<label>Opérateur mobile<select id="customer-network" name="network" required '+(state.paymentNetworks.length?'':'disabled')+'><option value="">'+(state.paymentNetworkError?'Opérateurs indisponibles':(state.paymentNetworks.length?'Choisir votre opérateur':networkPlaceholder))+'</option>'+networkOptions+'</select></label>'+
  '<div id="network-status" class="payment-hint">'+(state.paymentNetworkError?safe(state.paymentNetworkError):'Choisissez le portefeuille Mobile Money qui recevra la demande de paiement.')+'</div>'+
  '<label>Numéro Mobile Money<div class="phone-field"><span>+228</span><input name="customer_phone" type="tel" inputmode="numeric" maxlength="12" required autocomplete="tel-national" value="'+safe(localPhone)+'" placeholder="90 00 00 00"></div></label>'+
@@ -282,11 +283,13 @@ document.addEventListener('submit',async e=>{
    plan_id:e.target.dataset.plan,
    first_name:String(form.get('first_name')||'').trim(),
    last_name:String(form.get('last_name')||'').trim(),
+   customer_email:String(form.get('customer_email')||'').trim().toLowerCase(),
    country:'TG',
    network:String(form.get('network')||''),
    customer_phone:normalizePhone(form.get('customer_phone'))
   };
   if(!payload.first_name||!payload.last_name){msg.textContent='Renseignez votre prénom et votre nom.';return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.customer_email)){msg.textContent='Entrez une adresse e-mail valide.';return}
   if(!payload.network){msg.textContent='Choisissez votre opérateur Mobile Money.';return}
   if(!/^\+228\d{8}$/.test(payload.customer_phone)){msg.textContent='Entrez un numéro togolais valide de 8 chiffres.';return}
   button.disabled=true;button.textContent='Envoi de la demande…';msg.textContent='Connexion sécurisée à SasPay…';
