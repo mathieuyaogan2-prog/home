@@ -244,3 +244,22 @@
 .brand-label small{font-size:7px;font-weight:700;letter-spacing:1.6px;color:#9fb4a5}
 .payment-notice{padding:14px 18px;margin:10px 0;border-color:#8eaa6655;color:#e6d28f;font-size:12px;line-height:1.6}
 @media(max-width:420px){.brand-mark{width:36px;height:36px}.brand-label{font-size:10px}.brand-label small{font-size:6px}}
+
+
+/* SasPay mobile money payment form */
+.payment-country{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid #d6b45e55;border-radius:12px;background:#0a2a1f}
+.payment-country .payment-flag{font-size:27px}
+.payment-country span:nth-child(2){display:grid;gap:3px;flex:1}
+.payment-country small{font-size:9px;letter-spacing:1.1px;color:#b6c6b9}
+.payment-country strong{font:800 15px Manrope;color:#fff4cf}
+.payment-country>b{font-size:11px;color:#efd27b}
+.payment-name-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.payment-form select{width:100%;padding:14px 13px;border:1px solid #c9a84e66;border-radius:10px;background:#071f17;color:#fff;font:inherit;outline:none}
+.payment-form select:focus{border-color:#eacb62;box-shadow:0 0 0 3px #eacb6222}
+.payment-form select:disabled,.payment-form button:disabled{opacity:.55;cursor:not-allowed}
+.phone-field{display:flex;align-items:center;border:1px solid #c9a84e66;border-radius:10px;background:#071f17;overflow:hidden}
+.phone-field>span{padding:14px 12px;color:#f0d47a;font-weight:800;border-right:1px solid #c9a84e44}
+.payment-form .phone-field input{border:0;border-radius:0;background:transparent;min-width:0}
+.payment-form .phone-field:focus-within{border-color:#eacb62;box-shadow:0 0 0 3px #eacb6222}
+.payment-hint{color:#b9c7bd;font-size:11px;line-height:1.5;margin-top:-8px}
+@media(max-width:600px){.payment-name-grid{grid-template-columns:1fr}.payment-country{padding:11px}.payment-form select,.payment-form input{font-size:16px}}
