@@ -114,9 +114,13 @@ function profileContent(){
  return heading('VOTRE COMPTE','Mon <em>profil.</em>','Gérez les informations de votre compte.')+'<form class="panel profile" id="profile-form"><div class="profile-avatar">'+initials(p.display_name||state.user.phone||'U')+'</div><label>Nom complet<input name="display_name" value="'+safe(p.display_name||'')+'" placeholder="Votre nom" required></label><label>Adresse e-mail facultative<input name="contact_email" type="email" value="'+safe(p.contact_email||'')+'" placeholder="vous@exemple.com"></label><button class="btn gold" type="submit">Enregistrer mon profil</button><div id="profile-message" class="message"></div><button class="btn outline" type="button" data-logout>Se déconnecter</button></form>'
 }
 function subscriptionContent(){
- const monthly=state.selectedSubscription==='month-1'
- const quarterly=state.selectedSubscription==='month-4'
- return heading('OFFRES & ACCÈS','Votre <em>abonnement.</em>','Choisissez la durée qui vous convient.')+'<section class="subscription-grid"><article class="panel subscription-card"><div class="eyebrow">FORMULE MENSUELLE</div><h2>1 mois</h2><div class="subscription-price">2 000 <small>F CFA</small></div><p>Une formule valable pendant 30 jours.</p><button class="btn gold large full '+(monthly?'selected':'')+'" data-subscribe="month-1" aria-pressed="'+monthly+'">'+(monthly?'Offre sélectionnée':'Sélectionner cette offre')+'</button></article><article class="panel subscription-card"><div class="eyebrow">FORMULE ÉCONOMIQUE</div><h2>4 mois</h2><div class="subscription-price">7 500 <small>F CFA</small></div><p>Une formule valable pendant 120 jours.</p><button class="btn gold large full '+(quarterly?'selected':'')+'" data-subscribe="month-4" aria-pressed="'+quarterly+'">'+(quarterly?'Offre sélectionnée':'Sélectionner cette offre')+'</button></article></section>';
+ const monthly=state.selectedSubscription==='month-1',quarterly=state.selectedSubscription==='month-4',p=state.profile||{};
+ const selected=monthly?'1 mois · 2 000 F CFA':quarterly?'4 mois · 7 500 F CFA':'';
+ const pending=localStorage.getItem('ht_pending_payment');
+ return heading('OFFRES & ACCÈS','Votre <em>abonnement.</em>','Choisissez une formule puis renseignez vos coordonnées pour continuer.')+
+ '<section class="subscription-grid"><article class="panel subscription-card"><div class="eyebrow">FORMULE MENSUELLE</div><h2>1 mois</h2><div class="subscription-price">2 000 <small>F CFA</small></div><p>Une formule valable pendant 30 jours.</p><button class="btn gold large full '+(monthly?'selected':'')+'" data-subscribe="month-1">Choisir cette formule</button></article><article class="panel subscription-card"><div class="eyebrow">FORMULE ÉCONOMIQUE</div><h2>4 mois</h2><div class="subscription-price">7 500 <small>F CFA</small></div><p>Une formule valable pendant 120 jours.</p><button class="btn gold large full '+(quarterly?'selected':'')+'" data-subscribe="month-4">Choisir cette formule</button></article></section>'+
+ (selected?'<form class="panel payment-form" id="subscription-payment-form" data-plan="'+(monthly?'month-1':'month-4')+'"><div class="eyebrow">FINALISER VOTRE COMMANDE</div><h2>'+selected+'</h2><label>Nom complet<input name="customer_name" required autocomplete="name" value="'+safe(p.display_name||'')+'" placeholder="Votre nom complet"></label><label>Adresse e-mail<input name="customer_email" type="email" required autocomplete="email" value="'+safe(p.contact_email||'')+'" placeholder="vous@exemple.com"></label><label>Numéro de téléphone<input name="customer_phone" type="tel" required autocomplete="tel" value="'+safe(state.user.phone||p.contact_phone||'')+'" placeholder="+22890000000"></label><button class="btn gold large full" type="submit" id="start-payment">Continuer vers le paiement sécurisé <span>→</span></button><div id="payment-message" class="message" role="status" aria-live="polite"></div><small class="auth-hint">Le paiement est traité sur la page sécurisée SasPay. Votre abonnement ne sera activé qu’après confirmation du paiement.</small></form>':'')+
+ (pending?'<section class="panel payment-pending"><h2>Un paiement est en attente</h2><p>Si tu as terminé le paiement sur SasPay, vérifie son statut ici.</p><button class="btn outline" type="button" data-verify-payment>Vérifier mon paiement</button><div id="verify-message" class="message"></div></section>':'');
 }
 async function launch(){
  const game=state.games.find(g=>g.id===state.gameId),count=Number($('#count')?.value),date=state.date,schedule=$('#schedule')?.value
@@ -143,7 +147,18 @@ document.addEventListener('click',async e=>{
  if(selectGame){const selected=state.games.find(g=>g.id===selectGame.dataset.selectGame);if(selected&&selected.rules_confirmed&&Number.isInteger(selected.min_number)&&Number.isInteger(selected.max_number)){state.gameId=selected.id;state.numbers=[];await loadSchedules();privatePage()}}
  if(e.target.closest('[data-logout]')){const button=e.target.closest('[data-logout]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}const {error}=await db.auth.signOut({scope:'local'});if(error){if(button){button.disabled=false;button.removeAttribute('aria-busy')}alert('La déconnexion a échoué : '+error.message);return}state.user=null;state.numbers=[];state.page='home';state.history=[];state.profile=null;publicPage()}
  if(e.target.closest('[data-clear-history]')){if(confirm('Effacer tout votre historique ?')){const {error}=await db.from('generated_combinations').delete().eq('user_id',state.user.id);if(error){alert(error.message);return}await loadData();privatePage()}}
- const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;privatePage()}
+ const verifyButton=e.target.closest('[data-verify-payment]');
+ if(verifyButton){
+  const msg=$('#verify-message'),paymentId=localStorage.getItem('ht_pending_payment');
+  if(!paymentId){if(msg)msg.textContent='Aucun paiement en attente à vérifier.';return}
+  verifyButton.disabled=true;verifyButton.textContent='Vérification…';
+  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:{action:'verify',payment_id:paymentId}});
+  if(error||!data?.ok){if(msg)msg.textContent=data?.error||error?.message||'Vérification impossible.';}
+  else if(data.status==='SUCCESS'){localStorage.removeItem('ht_pending_payment');if(msg)msg.textContent='Paiement confirmé. Votre abonnement est activé.';await loadData();privatePage();return;}
+  else if(msg)msg.textContent='Paiement toujours en attente. Terminez la confirmation sur SasPay puis réessayez.';
+  verifyButton.disabled=false;verifyButton.textContent='Vérifier mon paiement';
+ }
+\n const chosen=e.target.closest('[data-subscribe]');if(chosen){state.selectedSubscription=chosen.dataset.subscribe;privatePage()}
  if(e.target.closest('#launch'))launch()
  if(e.target.closest('[data-go]')){e.preventDefault();state.page='home';privatePage()}
 })
@@ -155,6 +170,26 @@ document.addEventListener('change',async e=>{
  }
 })
 document.addEventListener('submit',async e=>{
+ if(e.target.id==='subscription-payment-form'){
+  e.preventDefault();const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
+  const payload={action:'create',plan_id:e.target.dataset.plan,customer_name:String(form.get('customer_name')||'').trim(),customer_email:String(form.get('customer_email')||'').trim(),customer_phone:String(form.get('customer_phone')||'').replace(/[\\s().-]/g,'')};
+  button.disabled=true;button.textContent='Préparation du paiement…';msg.textContent='';
+  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:payload});
+  if(error||!data?.ok||!data?.checkout_url){msg.textContent=data?.error||error?.message||'Impossible de préparer le paiement.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return}
+  localStorage.setItem('ht_pending_payment',data.payment_id);
+  window.location.assign(data.checkout_url);return;
+ }
+
+document.addEventListener('submit',async e=>{
+ if(e.target.id==='subscription-payment-form'){
+  e.preventDefault();const form=new FormData(e.target),msg=$('#payment-message'),button=$('#start-payment');
+  const payload={action:'create',plan_id:e.target.dataset.plan,customer_name:String(form.get('customer_name')||'').trim(),customer_email:String(form.get('customer_email')||'').trim(),customer_phone:String(form.get('customer_phone')||'').replace(/[\\s().-]/g,'')};
+  button.disabled=true;button.textContent='Préparation du paiement…';msg.textContent='';
+  const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:payload});
+  if(error||!data?.ok||!data?.checkout_url){msg.textContent=data?.error||error?.message||'Impossible de préparer le paiement.';button.disabled=false;button.innerHTML='Continuer vers le paiement sécurisé <span>→</span>';return}
+  localStorage.setItem('ht_pending_payment',data.payment_id);
+  window.location.assign(data.checkout_url);return;
+ }
  if(e.target.id==='auth-form'){
   e.preventDefault();const form=new FormData(e.target),phoneRaw=String(form.get('phone')||'').replace(/[\s().-]/g,''),phone=phoneRaw.startsWith('+')?phoneRaw:(phoneRaw.startsWith('228')?'+'+phoneRaw:'+228'+phoneRaw),password=String(form.get('password')||''),signup=e.target.dataset.mode==='signup',msg=$('#auth-message');
   if(signup&&password!==form.get('password_confirm')){msg.textContent='Les deux mots de passe ne correspondent pas.';return}
