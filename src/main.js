@@ -221,7 +221,7 @@ async function verifyPendingPayment(automatic=false){
  try{
   const {data,error}=await db.functions.invoke('saspay-subscriptions',{body:{action:'verify',payment_id:paymentId}});
   if(error||!data?.ok){
-   const text=data?.error||error?.message||'Vérification impossible. Réessayez dans un instant.';
+   const text=data?.error||(error?await functionErrorMessage(error,'Vérification impossible. Réessayez dans un instant.'):'Vérification impossible. Réessayez dans un instant.');
    if(automatic)state.paymentNotice=text;else if(message)message.textContent=text;
    return;
   }
