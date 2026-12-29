@@ -240,7 +240,7 @@ async function init(){
  if(session?.user){
   state.user=session.user;await loadData();
   const paymentReturn=new URLSearchParams(window.location.search).get('payment')==='return';
-  if(paymentReturn){state.page='subscriptions';privatePage();await verifyPendingPayment(true);window.history.replaceState({},'',window.location.pathname);}
+  if(paymentReturn){state.page='subscriptions';privatePage();await verifyPendingPayment(true);privatePage();window.history.replaceState({},'',window.location.pathname);}
   else privatePage()
  }else publicPage()
  db.auth.onAuthStateChange(async(_event,session)=>{
