@@ -154,7 +154,7 @@ function validate(data, list) {
   return { extracted, errors: Array.from(new Set(errors)) };
 }
 async function nextRow(env) {
-  const path = "/rest/v1/whatsapp_result_inbox?select=id,source_channel_url,external_message_id,message_published_at,payload_type,message_text,caption,media_storage_path,media_mime_type&extraction_status=eq.queued&order=received_at.asc&limit=1";
+  const path = "/rest/v1/whatsapp_result_inbox?select=id,source_channel_url,external_message_id,message_published_at,payload_type,message_text,caption,media_storage_path,media_mime_type,raw_payload&extraction_status=eq.queued&order=received_at.asc&limit=1";
   const rows = await db(env, path);
   if (!Array.isArray(rows) || !rows.length) return null;
   const row = rows[0];
@@ -182,13 +182,15 @@ async function processRow(env, row) {
     const list = await schedules(env);
     const image = await imageDataUrl(env, row);
     if (!image && !String(row.message_text || row.caption || "").trim()) throw new Error("Aucun texte ni image lisible dans le message.");
-    const inference = await env.AI.run(MODEL, {
+    const options = {
       messages: [
         { role: "system", content: "Tu extrais les données visibles sans jamais deviner. Réponds en JSON uniquement." },
         { role: "user", content: promptFor(row, list) }
       ],
-      image: image || undefined, max_tokens: 1200, temperature: 0
-    });
+      max_tokens: 1200, temperature: 0
+    };
+    if (image) options.image = image;
+    const inference = await env.AI.run(MODEL, options);
     const raw = modelText(inference);
     const parsed = jsonObject(raw);
     const checked = validate(parsed, list);
@@ -198,6 +200,7 @@ async function processRow(env, row) {
         extraction_status: "needs_review", extracted_draws: checked.extracted,
         extraction_confidence: null, validation_errors: checked.errors, error_message: null,
         raw_payload: {
+          ...((row.raw_payload && typeof row.raw_payload === "object") ? row.raw_payload : {}),
           worker: "homme-talentueux-results-ai", model: MODEL,
           model_output: raw.slice(0, 10000),
           model_source_text: String(parsed.source_text || "").slice(0, 1200),
