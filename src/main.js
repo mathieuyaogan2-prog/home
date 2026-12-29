@@ -5,7 +5,7 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const db = url && key ? createClient(url, key) : null
 const $ = (s, root=document) => root.querySelector(s)
-const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], results:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'' }
+const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], results:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'', isAdmin:false, adminQueue:[], adminSchedules:[] }
 const dayNumber = d => { const n = new Date(d+'T12:00:00').getDay(); return n===0?7:n }
 const dateLabel = d => new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'))
 const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -41,11 +41,15 @@ async function loadData(){
   db.from('lottery_games').select('*').eq('is_active',true).order('name'),
   db.from('generated_combinations').select('id,target_date,requested_count,generation_mode,numbers,analysis_snapshot,created_at,lottery_games(name)').order('created_at',{ascending:false}).limit(50),
   db.from('profiles').select('*').eq('id',state.user.id).maybeSingle(),
-  db.from('official_draw_results').select('id,draw_date,draw_number,draw_schedule_id,numbers,bonus_numbers,source_url,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').order('draw_date',{ascending:false}).limit(40)
+  db.from('official_draw_results').select('id,draw_date,draw_number,draw_schedule_id,numbers,bonus_numbers,source_url,public_visible_until,lottery_games(name),draw_schedules(draw_label)').eq('verification_status','verified').gt('public_visible_until',new Date().toISOString()).order('draw_date',{ascending:false}).limit(40)
  ])
  state.games=g.data||[];state.history=h.data||[];state.profile=p.data||null;state.results=r.data||[]
  if(!state.gameId&&state.games.length)state.gameId=state.games.find(g=>g.slug==='loto-national')?.id||state.games[0].id
  await loadSchedules()
+ const {data:adminData,error:adminError}=await db.functions.invoke('admin-results',{body:{action:'status'}})
+ state.isAdmin=!adminError&&Boolean(adminData?.ok)
+ state.adminQueue=state.isAdmin?(adminData.inbox||[]):[]
+ state.adminSchedules=state.isAdmin?(adminData.schedules||[]):[]
 }
 async function loadSchedules(){
  const game=state.games.find(g=>g.id===state.gameId)
@@ -56,8 +60,8 @@ async function loadSchedules(){
 function privatePage(){
  const game=state.games.find(g=>g.id===state.gameId)
  const page=state.page
- const body=page==='home'?homeContent(game):page==='history'?historyContent():page==='results'?resultsContent():page==='subscriptions'?subscriptionContent():profileContent()
- $('#app').innerHTML=`<div class="private"><header class="private-top">${brand()}<div class="account"><span class="avatar">${initials(state.profile?.display_name||state.user.phone||"U")}</span><span class="account-name"><b>${safe(state.profile?.display_name||"Mon espace")}</b><small>${safe(state.user.phone||"Compte personnel")}</small></span><button class="icon-btn" data-logout title="Déconnexion">↪</button></div></header><main class="dashboard">${body}</main><nav class="bottom-nav"><button class="${page==='home'?'active':''}" data-page="home"><span>⌂</span>Accueil</button><button class="${page==='history'?'active':''}" data-page="history"><span>◷</span>Historique</button><button class="${page==='results'?'active':''}" data-page="results"><span>◎</span>Résultats</button><button class="${page==='subscriptions'?'active':''}" data-page="subscriptions"><span>◇</span>Abonnement</button><button class="${page==='profile'?'active':''}" data-page="profile"><span>♙</span>Profil</button></nav><footer class="private-foot">HOMME TALENTUEUX <span>Les tirages sont aléatoires · Aucun gain garanti</span></footer></div>`
+ const body=page==='home'?homeContent(game):page==='history'?historyContent():page==='results'?resultsContent():page==='subscriptions'?subscriptionContent():page==='admin'&&state.isAdmin?adminContent():profileContent()
+ $('#app').innerHTML=`<div class="private"><header class="private-top">${brand()}<div class="account"><span class="avatar">${initials(state.profile?.display_name||state.user.phone||"U")}</span><span class="account-name"><b>${safe(state.profile?.display_name||"Mon espace")}</b><small>${safe(state.user.phone||"Compte personnel")}</small></span><button class="icon-btn" data-logout title="Déconnexion">↪</button></div></header><main class="dashboard">${body}</main><nav class="bottom-nav"><button class="${page==='home'?'active':''}" data-page="home"><span>⌂</span>Accueil</button><button class="${page==='history'?'active':''}" data-page="history"><span>◷</span>Historique</button><button class="${page==='results'?'active':''}" data-page="results"><span>◎</span>Résultats</button><button class="${page==='subscriptions'?'active':''}" data-page="subscriptions"><span>◇</span>Abonnement</button>${state.isAdmin?`<button class="${page==='admin'?'active':''}" data-page="admin"><span>▣</span>Admin</button>`:''}<button class="${page==='profile'?'active':''}" data-page="profile"><span>♙</span>Profil</button></nav><footer class="private-foot">HOMME TALENTUEUX <span>Les tirages sont aléatoires · Aucun gain garanti</span></footer></div>`
 }
 function heading(kicker,title,sub){return `<section class="dash-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p>${sub}</p></div><span class="secure">● ESPACE SÉCURISÉ</span></section>`}
 function gameSelector(){
@@ -114,6 +118,33 @@ function resultsContent(){
  (archives.length?archives.map(r=>'<article class="history-item official-result-item"><div><b>'+safe(r.lottery_games?.name||'Loto national')+' · '+safe(r.draw_schedules?.draw_label||'Tirage')+'</b><small>'+safe(r.draw_date)+(r.draw_number?' · Tirage n°'+safe(r.draw_number):'')+' · Vérifié</small></div><div class="history-balls">'+(r.numbers||[]).map(n=>'<span>'+ball(n)+'</span>').join('')+'</div>'+
  ((r.bonus_numbers||[]).length?'<div class="bonus-result"><small>BONUS</small><div class="history-balls">'+r.bonus_numbers.map(n=>'<span>'+ball(n)+'</span>').join('')+'</div></div>':'')+
  '<a class="source-link" href="'+safe(r.source_url||'https://lonato.tg/nos-jeux/resultats-des-tirages/')+'" target="_blank" rel="noopener noreferrer">Consulter la source ↗</a></article>').join(''):'<div class="empty-list">Aucun ancien résultat vérifié.</div>')+'</section>'
+}
+function adminContent(){
+ const games=state.games.filter(g=>g.is_active);
+ const weekdays=['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+ const queue=state.adminQueue||[];
+ const gameOptions=games.map(g=>'<option value="'+safe(g.id)+'">'+safe(g.name)+'</option>').join('');
+ const scheduleOptions=state.adminSchedules.map(s=>'<option value="'+safe(s.id)+'">'+safe(weekdays[Number(s.weekday)]+' · '+s.draw_label+' · '+(s.draw_time||'').slice(0,5))+'</option>').join('');
+ const cards=queue.map(item=>{
+  const extracted=Array.isArray(item.extracted_draws)?item.extracted_draws:[];
+  const first=extracted[0]||{};
+  const extractedNumbers=Array.isArray(first.numbers)?first.numbers.join(', '):'';
+  const suggestedGame=games.find(g=>g.slug===first.game_slug)||games[0];
+  const suggestedSchedule=state.adminSchedules.find(s=>s.id===first.schedule_id);
+  const date=first.draw_date||state.date;
+  const image=item.image_url?'<img class="admin-result-image" src="'+safe(item.image_url)+'" alt="Image du résultat importé">':'<div class="admin-image-missing">Image privée non disponible</div>';
+  const errors=Array.isArray(item.validation_errors)&&item.validation_errors.length?'<ul class="admin-errors">'+item.validation_errors.map(e=>'<li>'+safe(e)+'</li>').join('')+'</ul>':'';
+  return '<article class="panel admin-review-card" data-admin-card="'+safe(item.id)+'"><div class="admin-review-head"><div><span class="eyebrow">À CONTRÔLER · '+safe(item.extraction_status)+'</span><h3>Image importée</h3><small>'+safe(item.received_at||'')+'</small></div><span class="admin-review-status">'+safe(item.extraction_status)+'</span></div>'+image+
+   (extracted.length?'<div class="admin-ai-suggestion"><b>Lecture proposée par l’IA</b><p>'+extracted.map(d=>safe(d.draw_label||'Tirage')+': '+safe((d.numbers||[]).join(', '))).join(' · ')+'</p></div>':(item.extraction_status==='queued'||item.extraction_status==='extracting'?'<p class="admin-waiting">Analyse IA en attente. La lecture apparaîtra ici après le passage du moteur.</p>':'<p class="admin-waiting">Aucune lecture exploitable. Vérifiez les numéros manuellement ou rejetez cette image.</p>'))+
+   errors+
+   (item.extraction_status==='imported'?'<p class="admin-published-note">Résultat déjà publié et enregistré dans l’historique.</p>':
+   item.extraction_status==='rejected'?'<p class="admin-waiting">Image rejetée.</p>':
+   '<div class="admin-review-fields"><label>Jeu<select name="game_id">'+games.map(g=>'<option value="'+safe(g.id)+'" '+(g.id===suggestedGame?.id?'selected':'')+'>'+safe(g.name)+'</option>').join('')+'</select></label><label>Date du tirage<input name="draw_date" type="date" value="'+safe(date)+'"></label><label>Tirage<select name="draw_schedule_id">'+state.adminSchedules.map(s=>'<option value="'+safe(s.id)+'" '+(s.id===suggestedSchedule?.id?'selected':'')+'>'+safe(weekdays[Number(s.weekday)]+' · '+s.draw_label+' · '+(s.draw_time||'').slice(0,5))+'</option>').join('')+'</select></label><label>Numéros extraits / corrigés<input name="numbers" value="'+safe(extractedNumbers)+'" placeholder="Ex. 04, 12, 28, 39, 51"></label><label>Numéros bonus (facultatif)<input name="bonus_numbers" placeholder="Ex. 07, 18"></label><label>N° du tirage (facultatif)<input name="draw_number" type="number" min="1" placeholder="Numéro officiel"></label></div><div class="admin-review-actions"><button class="btn gold" type="button" data-publish-result="'+safe(item.id)+'">Vérifier et publier</button><button class="btn outline" type="button" data-reject-result="'+safe(item.id)+'">Rejeter</button></div>')+'</article>'
+ }).join('');
+ return heading('ADMINISTRATION','Gestion des <em>résultats.</em>','Seul le compte administrateur peut importer, contrôler et publier les résultats.')+
+ '<section class="panel admin-upload-panel"><div class="panel-head"><div><div class="eyebrow">IMPORT MANUEL WHATSAPP</div><h2>Importer une image de résultat</h2></div><span class="spark">▣</span></div><form id="admin-upload-form"><div class="admin-upload-fields"><label>Jeu<select name="game_id" required>'+gameOptions+'</select></label><label>Date du tirage<input name="draw_date" type="date" value="'+safe(state.date)+'" required></label><label>Tirage<select name="draw_schedule_id" required>'+scheduleOptions+'</select></label><label class="admin-file-label">Image WhatsApp (JPG, PNG, WEBP)<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required><small>Image nette, maximum 500 Ko pour l’analyse IA.</small></label></div><button class="btn gold large" type="submit" id="admin-upload-submit">Importer et analyser l’image →</button><div id="admin-upload-message" class="message" role="status"></div></form></section>'+
+ '<section class="admin-queue-section"><div class="list-head"><h2>Images à vérifier</h2><span>'+queue.length+' élément(s)</span><button class="btn outline" type="button" data-admin-refresh>Actualiser</button></div>'+(cards||'<div class="empty-list">Aucune image importée pour le moment.</div>')+'</section>'+
+ '<p class="admin-retention-note">Après publication, le résultat reste visible publiquement pendant 3 jours. Il est ensuite masqué automatiquement, mais conservé dans la base historique pour les analyses de Boules IA.</p>';
 }
 function profileContent(){
  const p=state.profile||{}
