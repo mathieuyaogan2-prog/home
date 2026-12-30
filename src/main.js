@@ -5,7 +5,7 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const db = url && key ? createClient(url, key) : null
 const $ = (s, root=document) => root.querySelector(s)
-const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'', isAdmin:false, adminQueue:[], adminSchedules:[], subscriptionRequired:false, paywallDismissed:false }
+const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'', isAdmin:false, adminQueue:[], adminSchedules:[], subscriptionRequired:false, paywallDismissed:false, hasFreeAccess:false }
 const dayNumber = d => { const n = new Date(d+'T12:00:00').getDay(); return n===0?7:n }
 const dateLabel = d => new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'))
 const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -43,6 +43,9 @@ async function loadData(){
   db.from('profiles').select('*').eq('id',state.user.id).maybeSingle()
  ])
  state.games=g.data||[];state.history=h.data||[];state.profile=p.data||null
+ const {data:freeAccess,error:freeAccessError}=await db.rpc('has_free_generation_access')
+ if(freeAccessError)throw new Error('Impossible de vérifier les accès gratuits du compte.')
+ state.hasFreeAccess=Boolean(freeAccess)
  if(!state.gameId&&state.games.length)state.gameId=state.games.find(g=>g.slug==='loto-national')?.id||state.games[0].id
  await loadSchedules()
  const {data:adminData,error:adminError}=await db.functions.invoke('admin-results',{body:{action:'status'}})
@@ -60,7 +63,10 @@ function privatePage(){
  const game=state.games.find(g=>g.id===state.gameId)
  const page=state.page
  const body=page==='home'?homeContent(game):page==='history'?historyContent():page==='subscriptions'?subscriptionContent():page==='admin'&&state.isAdmin?adminContent():profileContent()
- $('#app').innerHTML=`<div class="private"><header class="private-top">${brand()}<div class="account"><span class="avatar">${initials(state.profile?.display_name||state.user.phone||"U")}</span><span class="account-name"><b>${safe(state.profile?.display_name||"Mon espace")}</b><small>${safe(state.user.phone||"Compte personnel")}</small></span><button class="icon-btn" data-logout title="Déconnexion">↪</button></div></header><main class="dashboard">${body}</main><nav class="bottom-nav"><button class="${page==='home'?'active':''}" data-page="home"><span>⌂</span>Accueil</button><button class="${page==='history'?'active':''}" data-page="history"><span>◷</span>Historique</button><button class="${page==='subscriptions'?'active':''}" data-page="subscriptions"><span>◇</span>Abonnement</button><button class="${page==='profile'?'active':''}" data-page="profile"><span>♙</span>Profil</button></nav><footer class="private-foot">HOMME TALENTUEUX <span>Les tirages sont aléatoires · Aucun gain garanti</span></footer></div>`
+ $('#app').innerHTML=`<div class="private"><header class="private-top">${brand()}<div class="account"><span class="avatar">${initials(state.profile?.display_name||state.user.phone||"U")}</span><span class="account-name"><b>${safe(state.profile?.display_name||"Mon espace")}</b><small>${safe(state.user.phone||"Compte personnel")}</small></span><button class="icon-btn" data-logout title="Déconnexion">↪</button></div></header><main class="dashboard">${body}</main>${page==='home'&&state.subscriptionRequired&&!state.paywallDismissed?subscriptionGateModal():''}<nav class="bottom-nav"><button class="${page==='home'?'active':''}" data-page="home"><span>⌂</span>Accueil</button><button class="${page==='history'?'active':''}" data-page="history"><span>◷</span>Historique</button><button class="${page==='subscriptions'?'active':''}" data-page="subscriptions"><span>◇</span>Abonnement</button><button class="${page==='profile'?'active':''}" data-page="profile"><span>♙</span>Profil</button></nav><footer class="private-foot">HOMME TALENTUEUX <span>Les tirages sont aléatoires · Aucun gain garanti</span></footer></div>`
+}
+function subscriptionGateModal(){
+ return '<div class="subscription-gate-backdrop"><section class="subscription-gate-modal" role="dialog" aria-modal="true" aria-labelledby="subscription-gate-title"><button class="subscription-gate-close" type="button" data-dismiss-subscription aria-label="Fermer">×</button><div class="eyebrow">ACCÈS MEMBRES</div><h2 id="subscription-gate-title">Débloquez la génération</h2><p>Un abonnement actif est nécessaire pour lancer vos combinaisons.</p><button class="btn gold" type="button" data-go-subscriptions>Prendre un abonnement <span>→</span></button></section></div>'
 }
 function heading(kicker,title,sub){return `<section class="dash-heading"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p>${sub}</p></div><span class="secure">● ESPACE SÉCURISÉ</span></section>`}
 function gameSelector(){
@@ -79,7 +85,7 @@ function homeContent(game){
  return heading('ESPACE PERSONNEL','Votre espace <em>d’analyse.</em>','Configurez le jour, le tirage et le nombre de boules à afficher.')+
  '<section class="panel generator"><div class="panel-head"><div><div class="eyebrow">GÉNÉRATEUR DE COMBINAISONS</div><h2>Préparez votre sélection</h2></div><span class="spark">✧</span></div>'+
  '<div class="machine-stage real-machine"><img class="machine-art" src="/lottery-machine.svg" alt="Machine professionnelle de loto avec boules animées et panneau numéroté de 1 à 90"><div class="machine-output">'+(state.numbers.length?state.numbers.map((n,i)=>'<span class="ejected-ball" style="--i:'+i+'">'+ball(n)+'</span>').join(''):'<span class="output-hint">VOS BOULES APPARAÎTRONT ICI</span>')+'</div><span class="machine-caption">MACHINE DE SÉLECTION · HOMME TALENTUEUX</span></div>'+
- '<div class="controls vertical-controls">'+(state.subscriptionRequired&&!state.paywallDismissed?'<section class="subscription-gate-panel" role="dialog" aria-labelledby="subscription-gate-title"><button class="subscription-gate-close" type="button" data-dismiss-subscription aria-label="Fermer">×</button><div class="eyebrow">ACCÈS MEMBRES</div><h2 id="subscription-gate-title">Abonnement requis</h2><p>Prenez un abonnement pour accéder à la génération de vos combinaisons.</p><button class="btn gold" type="button" data-go-subscriptions>Prendre un abonnement <span>→</span></button></section>':'')<label>01 · NOMBRE DE BOULES<input id="count" type="number" min="1" max="90" value="3" placeholder="Ex. 5"><small>Choisissez le nombre de boules à sélectionner.</small></label><label>02 · JOUR DU TIRAGE<select id="weekday">'+weekdays.map(w=>'<option value="'+w[0]+'" '+(Number(w[0])===day?'selected':'')+'>'+w[1]+'</option>').join('')+'</select><small>Sélectionnez le jour souhaité.</small></label><label>03 · TIRAGE DU JOUR<select id="schedule" '+(state.schedules.length?'':'disabled')+'><option value="">'+(state.schedules.length?'Choisir le tirage':'Aucun tirage prévu ce jour')+'</option>'+state.schedules.map(s=>'<option value="'+s.id+'">'+safe(s.draw_label)+' · '+(s.draw_time?s.draw_time.slice(0,5):'')+'</option>').join('')+'</select><small>Les tirages disponibles dépendent du jour choisi.</small></label></div>'+
+ '<div class="controls vertical-controls"><label>01 · NOMBRE DE BOULES<input id="count" type="number" min="1" max="90" value="3" placeholder="Ex. 5"><small>Choisissez le nombre de boules à sélectionner.</small></label><label>02 · JOUR DU TIRAGE<select id="weekday">'+weekdays.map(w=>'<option value="'+w[0]+'" '+(Number(w[0])===day?'selected':'')+'>'+w[1]+'</option>').join('')+'</select><small>Sélectionnez le jour souhaité.</small></label><label>03 · TIRAGE DU JOUR<select id="schedule" '+(state.schedules.length?'':'disabled')+'><option value="">'+(state.schedules.length?'Choisir le tirage':'Aucun tirage prévu ce jour')+'</option>'+state.schedules.map(s=>'<option value="'+s.id+'">'+safe(s.draw_label)+' · '+(s.draw_time?s.draw_time.slice(0,5):'')+'</option>').join('')+'</select><small>Les tirages disponibles dépendent du jour choisi.</small></label></div>'+
  '<button class="launch" id="launch" '+(!game||!game.rules_confirmed||!state.schedules.length?'disabled':'')+'>✦ &nbsp; LANCER <span>→</span></button><p class="launch-note">'+(game&&!game.rules_confirmed?'Les règles du jeu doivent encore être validées avant d’activer la génération.':'Les boules sont classées à partir des résultats officiels vérifiés. Aucun tirage aléatoire de remplacement.')+'</p><div id="launch-feedback" class="message" role="status" aria-live="polite"></div>'+'</section>'+
  '<section class="panel result-panel"><div class="panel-head"><div><div class="eyebrow">VOTRE SÉLECTION</div><h2>Les boules sélectionnées</h2></div><span class="result-count">'+state.numbers.length+' boule(s)</span></div><div class="result-zone">'+(state.numbers.length?state.numbers.map(n=>'<span class="result-ball">'+ball(n)+'</span>').join(''):'<div class="empty"><span>◎</span><b>Les boules apparaîtront ici</b><small>Lancez une sélection pour afficher vos boules.</small></div>')+'</div></section>'
 }
@@ -204,11 +210,13 @@ async function launch(){
  const button=$('#launch'),feedback=$('#launch-feedback');
  button.disabled=true;button.textContent='VÉRIFICATION…';
  try{
-  const now=new Date().toISOString();
-  const {data:activeSubscription,error:subscriptionError}=await db.from('user_subscriptions').select('id').eq('status','active').lte('starts_at',now).gt('ends_at',now).limit(1).maybeSingle();
-  if(subscriptionError)throw new Error('Impossible de vérifier votre abonnement. Réessayez dans un instant.');
-  if(!activeSubscription){
-   state.subscriptionRequired=true;state.paywallDismissed=false;privatePage();return;
+  if(!state.hasFreeAccess){
+   const now=new Date().toISOString();
+   const {data:activeSubscription,error:subscriptionError}=await db.from('user_subscriptions').select('id').eq('user_id',state.user.id).eq('status','active').lte('starts_at',now).gt('ends_at',now).limit(1).maybeSingle();
+   if(subscriptionError)throw new Error('Impossible de vérifier votre abonnement. Réessayez dans un instant.');
+   if(!activeSubscription){
+    state.subscriptionRequired=true;state.paywallDismissed=false;privatePage();return;
+   }
   }
   state.subscriptionRequired=false;button.textContent='ANALYSE EN COURS…';
   const {data:numbers,error}=await db.rpc('get_shared_draw_numbers',{p_game_id:game.id,p_schedule_id:schedule,p_draw_date:date,p_count:count});
@@ -286,7 +294,7 @@ document.addEventListener('click',async e=>{
  if(page){state.page=page;privatePage();if(page==='subscriptions')await loadPaymentNetworks()}
  const selectGame=e.target.closest('[data-select-game]');
  if(selectGame){const selected=state.games.find(g=>g.id===selectGame.dataset.selectGame);if(selected&&selected.rules_confirmed&&Number.isInteger(selected.min_number)&&Number.isInteger(selected.max_number)){state.gameId=selected.id;state.numbers=[];await loadSchedules();privatePage()}}
- if(e.target.closest('[data-logout]')){const button=e.target.closest('[data-logout]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}const {error}=await db.auth.signOut({scope:'local'});if(error){if(button){button.disabled=false;button.removeAttribute('aria-busy')}alert('La déconnexion a échoué : '+error.message);return}state.user=null;state.numbers=[];state.page='home';state.history=[];state.profile=null;publicPage()}
+ if(e.target.closest('[data-logout]')){const button=e.target.closest('[data-logout]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}const {error}=await db.auth.signOut({scope:'local'});if(error){if(button){button.disabled=false;button.removeAttribute('aria-busy')}alert('La déconnexion a échoué : '+error.message);return}state.user=null;state.numbers=[];state.page='home';state.history=[];state.profile=null;state.hasFreeAccess=false;publicPage()}
  if(e.target.closest('[data-clear-history]')){if(confirm('Effacer tout votre historique ?')){const {error}=await db.from('generated_combinations').delete().eq('user_id',state.user.id);if(error){alert(error.message);return}await loadData();privatePage()}}
  if(e.target.closest('[data-admin-refresh]')){await refreshAdminQueue();privatePage();return}
  const publishButton=e.target.closest('[data-publish-result]');
