@@ -344,3 +344,44 @@
  .subscription-gate-panel>.btn{width:100%;min-width:0}
 }
 @media(prefers-reduced-motion:reduce){.subscription-gate-panel{animation:none}}
+
+
+/* Fenêtre d'abonnement centrée, compacte et accessible au clavier */
+.subscription-gate-backdrop{
+ position:fixed;inset:0;z-index:90;display:grid;place-items:center;
+ padding:18px 14px 94px;background:rgba(2,12,8,.76);
+ -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+ animation:subscriptionBackdropIn .18s ease-out;
+}
+.subscription-gate-modal{
+ position:relative;width:min(100%,390px);display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:11px;margin:0;padding:24px 48px 22px 20px;
+ border:1px solid #f0d16bcc;border-radius:16px;
+ background:linear-gradient(145deg,#17432f 0%,#0b2a1e 72%,#071f17 100%);
+ box-shadow:0 24px 75px #000a,inset 0 1px #fff1;
+ color:#fff4cf;text-align:center;
+ animation:subscriptionModalIn .22s cubic-bezier(.2,.8,.2,1);
+}
+.subscription-gate-modal .eyebrow{font-size:9px;letter-spacing:1.8px}
+.subscription-gate-modal h2{margin:0;font:800 19px/1.25 Manrope,sans-serif;color:#ffe69a}
+.subscription-gate-modal p{max-width:310px;margin:0;color:#d0d9c9;font-size:12px;line-height:1.55}
+.subscription-gate-modal>.btn{min-height:43px;min-width:220px;margin-top:3px;padding:11px 18px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px}
+.subscription-gate-modal .subscription-gate-close{
+ position:absolute;top:10px;right:10px;width:30px;height:30px;
+ display:grid;place-items:center;border:1px solid #e7d28a77;border-radius:50%;
+ background:#061b14;color:#f8e7b0;font-size:20px;line-height:1;
+}
+.subscription-gate-modal .subscription-gate-close:hover{background:#f2ca5022;border-color:#f6d86b}
+@keyframes subscriptionBackdropIn{from{opacity:0}to{opacity:1}}
+@keyframes subscriptionModalIn{from{opacity:0;transform:translateY(9px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:600px){
+ .subscription-gate-backdrop{padding:16px 14px calc(92px + env(safe-area-inset-bottom))}
+ .subscription-gate-modal{width:min(100%,360px);gap:10px;padding:22px 43px 19px 15px;border-radius:14px}
+ .subscription-gate-modal h2{font-size:18px}
+ .subscription-gate-modal p{font-size:12px;line-height:1.5}
+ .subscription-gate-modal>.btn{width:100%;min-width:0;min-height:44px;font-size:13px}
+ .subscription-gate-modal .subscription-gate-close{top:8px;right:8px;width:29px;height:29px}
+}
+@media(prefers-reduced-motion:reduce){
+ .subscription-gate-backdrop,.subscription-gate-modal{animation:none}
+}
