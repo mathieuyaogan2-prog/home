@@ -5,7 +5,7 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const db = url && key ? createClient(url, key) : null
 const $ = (s, root=document) => root.querySelector(s)
-const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'', isAdmin:false, adminQueue:[], adminSchedules:[], subscriptionRequired:false, paywallDismissed:false, hasFreeAccess:false, isGenerating:false }
+const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'', isAdmin:false, adminQueue:[], adminSchedules:[], subscriptionRequired:false, paywallDismissed:false, hasFreeAccess:false, isGenerating:false, generationStartedAt:0, generationController:null, generationToken:0 }
 const dayNumber = d => { const n = new Date(d+'T12:00:00').getDay(); return n===0?7:n }
 const dateLabel = d => new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'))
 const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -202,56 +202,116 @@ async function loadPaymentNetworks(){
  }
 }
 
+const GENERATION_TIMEOUT_MS=18000;
+
+function resetGenerationInterface(message=''){
+ state.generationController?.abort();
+ state.generationController=null;
+ state.isGenerating=false;
+ state.generationStartedAt=0;
+ state.generationToken=(state.generationToken||0)+1;
+ const button=$('#launch');
+ if(button){
+  button.disabled=false;
+  button.innerHTML='✦ &nbsp; LANCER <span>→</span>';
+ }
+ const feedback=$('#launch-feedback');
+ if(message&&feedback)feedback.textContent=message;
+}
+
+function recoverSuspendedGeneration(){
+ if(!state.isGenerating)return;
+ const elapsed=Date.now()-(state.generationStartedAt||0);
+ if(!state.generationStartedAt||elapsed>GENERATION_TIMEOUT_MS){
+  resetGenerationInterface('La précédente demande a été interrompue pendant la pause. Vous pouvez relancer la génération.');
+ }
+}
+
+window.addEventListener('pagehide',()=>{
+ if(state.isGenerating){
+  resetGenerationInterface('La demande précédente a été arrêtée à la fermeture de la page. Vous pouvez relancer la génération.');
+ }
+});
+
+window.addEventListener('pageshow',recoverSuspendedGeneration);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible')recoverSuspendedGeneration();
+});
+
 async function launch(){
  const game=state.games.find(g=>g.id===state.gameId),count=Number($('#count')?.value),date=state.date,schedule=$('#schedule')?.value;
  if(!game?.rules_confirmed){alert('Les règles officielles de ce jeu doivent être confirmées avant toute génération.');return}
  if(!Number.isInteger(count)||count<1||count>(game.max_number-game.min_number+1)){alert('Saisissez un nombre de boules valide.');return}
  if(!date||!schedule){alert('Choisissez un jour et un tirage disponible.');return}
+
+ // A restored browser/PWA page can retain a disabled button after being suspended.
+ recoverSuspendedGeneration();
  if(state.isGenerating)return;
 
  const button=$('#launch'),feedback=$('#launch-feedback');
  if(!button)return;
- state.isGenerating=true;
- button.disabled=true;button.textContent='PRÉPARATION…';
 
- let generationController=null;
- let generationTimeout=null;
+ state.isGenerating=true;
+ state.generationToken=(state.generationToken||0)+1;
+ const runToken=state.generationToken;
+ const generationController=new AbortController();
+ state.generationController=generationController;
+ state.generationStartedAt=Date.now();
+ const generationTimeout=setTimeout(()=>generationController.abort(),GENERATION_TIMEOUT_MS);
+
+ button.disabled=true;
+ button.textContent='PRÉPARATION…';
+
  try{
   if(!state.hasFreeAccess){
    const now=new Date().toISOString();
-   const {data:activeSubscription,error:subscriptionError}=await db.from('user_subscriptions').select('id').eq('user_id',state.user.id).eq('status','active').lte('starts_at',now).gt('ends_at',now).limit(1).maybeSingle();
-   if(subscriptionError)throw new Error('Impossible de vérifier votre abonnement. Réessayez dans un instant.');
+   const {data:activeSubscription,error:subscriptionError}=await db.from('user_subscriptions')
+    .select('id')
+    .eq('user_id',state.user.id)
+    .eq('status','active')
+    .lte('starts_at',now)
+    .gt('ends_at',now)
+    .limit(1)
+    .maybeSingle()
+    .abortSignal(generationController.signal);
+   if(runToken!==state.generationToken)return;
+   if(subscriptionError)throw subscriptionError;
    if(!activeSubscription){
     state.subscriptionRequired=true;state.paywallDismissed=false;privatePage();return;
    }
   }
 
   state.subscriptionRequired=false;
-  button.textContent='ANALYSE EN COURS…';
-  generationController=new AbortController();
-  generationTimeout=setTimeout(()=>generationController?.abort(),20000);
+  const currentButton=$('#launch');
+  if(currentButton)currentButton.textContent='ANALYSE EN COURS…';
+
   const {data:numbers,error}=await db.rpc('get_shared_draw_numbers',{
-   p_game_id:game.id,p_schedule_id:schedule,p_draw_date:date,p_count:count
+   p_game_id:game.id,
+   p_schedule_id:schedule,
+   p_draw_date:date,
+   p_count:count
   }).abortSignal(generationController.signal);
-  if(generationTimeout){clearTimeout(generationTimeout);generationTimeout=null}
+
+  if(runToken!==state.generationToken)return;
   if(error)throw error;
   if(!Array.isArray(numbers)||numbers.length!==count){
    throw new Error('Le serveur n’a pas renvoyé le nombre de boules demandé. Réessayez.');
   }
 
+  // Display the balls immediately; the personal-history save must not delay them.
   state.numbers=numbers;
+  privatePage();
+
   const snapshot={
    source:'official_draw_results',
    shared:true,
    algorithm_version:'historical_frequency_normalized_v2',
    random_fallback:false,
-   note:'Classement fondé sur tous les tirages officiels vérifiés disponibles, avec normalisation selon le nombre de boules par tirage.'
+   note:'Classement fondé sur les résultats officiels vérifiés disponibles et normalisés selon le format.'
   };
 
-  // Saving the personal history is best-effort and must not keep generation spinning.
+  // Save history after the result has appeared; this step is not allowed to block the UI.
   try{
-   const saveController=new AbortController();
-   const saveTimeout=setTimeout(()=>saveController.abort(),7000);
    const {data:saved,error:saveError}=await db.from('generated_combinations')
     .insert({
      user_id:state.user.id,
@@ -260,38 +320,45 @@ async function launch(){
      target_date:date,
      requested_count:count,
      generation_mode:'analysis',
-     numbers:state.numbers,
+     numbers,
      analysis_snapshot:snapshot
     })
     .select('id,target_date,requested_count,generation_mode,numbers,analysis_snapshot,created_at,lottery_games(name)')
     .single()
-    .abortSignal(saveController.signal);
-   clearTimeout(saveTimeout);
+    .abortSignal(generationController.signal);
+
+   if(runToken!==state.generationToken)return;
    if(!saveError&&saved)state.history=[saved,...state.history].slice(0,50);
    else if(saveError)console.warn('Historique personnel non enregistré:',saveError.message);
   }catch(saveError){
-   console.warn('Historique personnel non enregistré:',saveError?.message||saveError);
+   if(runToken===state.generationToken&&!generationController.signal.aborted){
+    console.warn('Historique personnel non enregistré:',saveError?.message||saveError);
+   }
   }
-
-  privatePage();
  }catch(error){
-  const aborted=Boolean(generationController?.signal.aborted)||error?.name==='AbortError';
+  if(runToken!==state.generationToken)return;
+  const aborted=generationController.signal.aborted||error?.name==='AbortError';
   const raw=aborted
-   ? 'Le serveur met trop de temps à répondre. La demande a été arrêtée proprement. Vérifiez votre connexion puis réessayez.'
+   ? 'La demande a dépassé le délai de réponse ou a été interrompue. Vous pouvez relancer la génération.'
    : (error?.message||'Impossible de préparer la sélection.');
   if(/abonnement actif requis|subscription required|abonnement/i.test(raw)){
    state.subscriptionRequired=true;state.paywallDismissed=false;privatePage();
   }else{
-   if(feedback)feedback.textContent=raw;
+   const currentFeedback=$('#launch-feedback')||feedback;
+   if(currentFeedback)currentFeedback.textContent=raw;
    else alert(raw);
   }
  }finally{
-  if(generationTimeout)clearTimeout(generationTimeout);
-  state.isGenerating=false;
-  const current=$('#launch');
-  if(current){
-   current.disabled=!game?.rules_confirmed||!state.schedules.length;
-   current.innerHTML='✦ &nbsp; LANCER <span>→</span>';
+  clearTimeout(generationTimeout);
+  if(runToken===state.generationToken){
+   state.generationController=null;
+   state.isGenerating=false;
+   state.generationStartedAt=0;
+   const current=$('#launch');
+   if(current){
+    current.disabled=!game?.rules_confirmed||!state.schedules.length;
+    current.innerHTML='✦ &nbsp; LANCER <span>→</span>';
+   }
   }
  }
 }
