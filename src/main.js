@@ -5,7 +5,7 @@ const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const db = url && key ? createClient(url, key) : null
 const $ = (s, root=document) => root.querySelector(s)
-const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'', isAdmin:false, adminQueue:[], adminSchedules:[], subscriptionRequired:false, paywallDismissed:false, hasFreeAccess:false }
+const state = { user:null, games:[], schedules:[], gameId:'', date:new Date().toISOString().slice(0,10), page:'home', history:[], profile:null, numbers:[], selectedSubscription:null, paymentNotice:'', paymentNetworks:[], paymentNetworkError:'', isAdmin:false, adminQueue:[], adminSchedules:[], subscriptionRequired:false, paywallDismissed:false, hasFreeAccess:false, isGenerating:false }
 const dayNumber = d => { const n = new Date(d+'T12:00:00').getDay(); return n===0?7:n }
 const dateLabel = d => new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'))
 const safe = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -207,8 +207,15 @@ async function launch(){
  if(!game?.rules_confirmed){alert('Les règles officielles de ce jeu doivent être confirmées avant toute génération.');return}
  if(!Number.isInteger(count)||count<1||count>(game.max_number-game.min_number+1)){alert('Saisissez un nombre de boules valide.');return}
  if(!date||!schedule){alert('Choisissez un jour et un tirage disponible.');return}
+ if(state.isGenerating)return;
+
  const button=$('#launch'),feedback=$('#launch-feedback');
- button.disabled=true;button.textContent='VÉRIFICATION…';
+ if(!button)return;
+ state.isGenerating=true;
+ button.disabled=true;button.textContent='PRÉPARATION…';
+
+ let generationController=null;
+ let generationTimeout=null;
  try{
   if(!state.hasFreeAccess){
    const now=new Date().toISOString();
@@ -218,17 +225,60 @@ async function launch(){
     state.subscriptionRequired=true;state.paywallDismissed=false;privatePage();return;
    }
   }
-  state.subscriptionRequired=false;button.textContent='ANALYSE EN COURS…';
-  const {data:numbers,error}=await db.rpc('get_shared_draw_numbers',{p_game_id:game.id,p_schedule_id:schedule,p_draw_date:date,p_count:count});
+
+  state.subscriptionRequired=false;
+  button.textContent='ANALYSE EN COURS…';
+  generationController=new AbortController();
+  generationTimeout=setTimeout(()=>generationController?.abort(),20000);
+  const {data:numbers,error}=await db.rpc('get_shared_draw_numbers',{
+   p_game_id:game.id,p_schedule_id:schedule,p_draw_date:date,p_count:count
+  }).abortSignal(generationController.signal);
+  if(generationTimeout){clearTimeout(generationTimeout);generationTimeout=null}
   if(error)throw error;
-  state.numbers=Array.isArray(numbers)?numbers:[];
+  if(!Array.isArray(numbers)||numbers.length!==count){
+   throw new Error('Le serveur n’a pas renvoyé le nombre de boules demandé. Réessayez.');
+  }
+
+  state.numbers=numbers;
+  const snapshot={
+   source:'official_draw_results',
+   shared:true,
+   algorithm_version:'historical_frequency_normalized_v2',
+   random_fallback:false,
+   note:'Classement fondé sur tous les tirages officiels vérifiés disponibles, avec normalisation selon le nombre de boules par tirage.'
+  };
+
+  // Saving the personal history is best-effort and must not keep generation spinning.
+  try{
+   const saveController=new AbortController();
+   const saveTimeout=setTimeout(()=>saveController.abort(),7000);
+   const {data:saved,error:saveError}=await db.from('generated_combinations')
+    .insert({
+     user_id:state.user.id,
+     game_id:game.id,
+     draw_schedule_id:schedule,
+     target_date:date,
+     requested_count:count,
+     generation_mode:'analysis',
+     numbers:state.numbers,
+     analysis_snapshot:snapshot
+    })
+    .select('id,target_date,requested_count,generation_mode,numbers,analysis_snapshot,created_at,lottery_games(name)')
+    .single()
+    .abortSignal(saveController.signal);
+   clearTimeout(saveTimeout);
+   if(!saveError&&saved)state.history=[saved,...state.history].slice(0,50);
+   else if(saveError)console.warn('Historique personnel non enregistré:',saveError.message);
+  }catch(saveError){
+   console.warn('Historique personnel non enregistré:',saveError?.message||saveError);
+  }
+
   privatePage();
-  const snapshot={source:'official_draw_results',shared:true,algorithm_version:'historical_frequency_decay_v1',note:'Analyse descriptive des résultats passés.'};
-  const {data:saved,error:saveError}=await db.from('generated_combinations').insert({user_id:state.user.id,game_id:game.id,draw_schedule_id:schedule,target_date:date,requested_count:count,generation_mode:'historical',numbers:state.numbers,analysis_snapshot:snapshot}).select('id,target_date,requested_count,generation_mode,numbers,analysis_snapshot,created_at,lottery_games(name)').single();
-  if(!saveError&&saved)state.history=[saved,...state.history].slice(0,50);
-  else if(saveError)console.warn('Historique personnel non enregistré:',saveError.message);
  }catch(error){
-  const raw=error?.message||'Impossible de préparer la sélection.';
+  const aborted=Boolean(generationController?.signal.aborted)||error?.name==='AbortError';
+  const raw=aborted
+   ? 'Le serveur met trop de temps à répondre. La demande a été arrêtée proprement. Vérifiez votre connexion puis réessayez.'
+   : (error?.message||'Impossible de préparer la sélection.');
   if(/abonnement actif requis|subscription required|abonnement/i.test(raw)){
    state.subscriptionRequired=true;state.paywallDismissed=false;privatePage();
   }else{
@@ -236,8 +286,13 @@ async function launch(){
    else alert(raw);
   }
  }finally{
+  if(generationTimeout)clearTimeout(generationTimeout);
+  state.isGenerating=false;
   const current=$('#launch');
-  if(current){current.disabled=false;current.innerHTML='✦ &nbsp; LANCER <span>→</span>'}
+  if(current){
+   current.disabled=!game?.rules_confirmed||!state.schedules.length;
+   current.innerHTML='✦ &nbsp; LANCER <span>→</span>';
+  }
  }
 }
 
